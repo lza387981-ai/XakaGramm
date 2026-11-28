@@ -16268,6 +16268,10 @@ public class MessagesStorage extends BaseController {
 
     // put messages in data base while load history
     public void putMessages(TLRPC.messages_Messages messages, long dialogId, int load_type, int max_id, boolean createDialog, int mode, long threadMessageId) {
+        if (messages != null && messages.messages != null) {
+            // History pages also pass through this overload, so snapshot them before cache changes.
+            XakaGrammMessageArchive.capture(currentAccount, messages.messages);
+        }
         storageQueue.postRunnable(() -> {
             SQLitePreparedStatement state_messages = null;
             SQLitePreparedStatement state_messages_topics = null;
