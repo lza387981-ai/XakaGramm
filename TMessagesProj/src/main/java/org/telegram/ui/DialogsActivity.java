@@ -13350,6 +13350,100 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 .create());
     }
 
+    private void showXakaStars() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        String[] actions = {"Получить +100 ★", "Магазин XakaNFT", "Моя коллекция"};
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle("XakaStars ★  ·  Баланс: " + XakaStars.getBalance(currentAccount))
+                .setMessage("Локальные виртуальные звёзды. Не являются настоящими Telegram Stars.")
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) {
+                        int balance = XakaStars.grant(currentAccount, 100);
+                        Toast.makeText(getParentActivity(), "Начислено +100 ★  ·  Баланс: " + balance, Toast.LENGTH_SHORT).show();
+                        showXakaStars();
+                    } else if (which == 1) {
+                        showXakaNFTShop();
+                    } else if (which == 2) {
+                        showXakaNFTCollection();
+                    }
+                })
+                .setNegativeButton(getString(R.string.Close), null)
+                .create());
+    }
+
+    private void showXakaNFTShop() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        int count = XakaStars.getItemCount();
+        CharSequence[] labels = new CharSequence[count];
+        String equipped = XakaStars.getEquipped(currentAccount);
+        for (int i = 0; i < count; i++) {
+            String id = XakaStars.getItemId(i);
+            String status = XakaStars.isOwned(currentAccount, id)
+                    ? (id.equals(equipped) ? "  ·  Надет" : "  ·  Куплен")
+                    : "  ·  " + XakaStars.getItemPrice(i) + " ★";
+            labels[i] = XakaStars.getItemArt(i) + "  " + XakaStars.getItemName(i)
+                    + "  ·  " + XakaStars.getItemRarity(i) + status;
+        }
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle("XakaNFT  ·  Баланс: " + XakaStars.getBalance(currentAccount) + " ★")
+                .setItems(labels, (dialog, which) -> {
+                    String id = XakaStars.getItemId(which);
+                    if (XakaStars.isOwned(currentAccount, id)) {
+                        XakaStars.equip(currentAccount, id);
+                        Toast.makeText(getParentActivity(), XakaStars.getItemName(which) + " теперь отображается как выбранный NFT", Toast.LENGTH_SHORT).show();
+                        showXakaNFTShop();
+                    } else if (XakaStars.purchase(currentAccount, which)) {
+                        XakaStars.equip(currentAccount, id);
+                        Toast.makeText(getParentActivity(), "Получен XakaNFT: " + XakaStars.getItemName(which), Toast.LENGTH_SHORT).show();
+                        showXakaNFTShop();
+                    } else {
+                        Toast.makeText(getParentActivity(), "Недостаточно виртуальных звёзд", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setPositiveButton("Моя коллекция", (dialog, which) -> showXakaNFTCollection())
+                .setNegativeButton(getString(R.string.Close), null)
+                .create());
+    }
+
+    private void showXakaNFTCollection() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        String[] owned = XakaStars.getOwnedIds(currentAccount);
+        if (owned.length == 0) {
+            showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle("Моя коллекция XakaNFT")
+                    .setMessage("Коллекция пока пуста. Загляни в магазин и получи первый виртуальный NFT.")
+                    .setPositiveButton(getString(R.string.OK), null)
+                    .setNegativeButton("Магазин", (dialog, which) -> showXakaNFTShop())
+                    .create());
+            return;
+        }
+        String equipped = XakaStars.getEquipped(currentAccount);
+        CharSequence[] labels = new CharSequence[owned.length];
+        for (int i = 0; i < owned.length; i++) {
+            int index = XakaStars.indexOf(owned[i]);
+            labels[i] = XakaStars.getItemArt(index) + "  " + XakaStars.getItemName(index)
+                    + "  ·  " + XakaStars.getItemRarity(index)
+                    + (owned[i].equals(equipped) ? "  ✓ Выбран" : "");
+        }
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle("Моя коллекция XakaNFT")
+                .setItems(labels, (dialog, which) -> {
+                    int index = XakaStars.indexOf(owned[which]);
+                    XakaStars.equip(currentAccount, owned[which]);
+                    Toast.makeText(getParentActivity(), "Выбран: " + XakaStars.getItemName(index), Toast.LENGTH_SHORT).show();
+                    showXakaNFTCollection();
+                })
+                .setPositiveButton("Магазин", (dialog, which) -> showXakaNFTShop())
+                .setNegativeButton(getString(R.string.Close), null)
+                .create());
+    }
+
     private void showItemOptions() {
         ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
@@ -13454,6 +13548,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             presentFragment(new ChatActivity(args));
         });
         io.add(R.drawable.msg_delete, "XakaGramm — удалённые сообщения", this::showXakaGrammArchive);
+        io.add(R.drawable.msg_info, "XakaStars ★ / zvezda", this::showXakaStars);
         if (ApplicationLoader.applicationLoaderInstance != null) {
             ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
         }
