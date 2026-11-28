@@ -19,7 +19,8 @@ import java.util.ArrayList;
 public final class XakaGrammMessageArchive {
     private static final String PREFS = "xakagramm_message_archive";
     private static final String ITEMS = "items";
-    private static final int MAX_ITEMS = 500;
+    private static final int MAX_ITEMS = 300;
+    private static final int MAX_TEXT_LENGTH = 4096;
 
     private XakaGrammMessageArchive() {
     }
@@ -50,6 +51,9 @@ public final class XakaGrammMessageArchive {
                 continue;
             }
             String body = message.message == null ? "" : message.message;
+            if (body.length() > MAX_TEXT_LENGTH) {
+                body = body.substring(0, MAX_TEXT_LENGTH);
+            }
             if (TextUtils.isEmpty(body) && message.media == null) {
                 continue;
             }
@@ -88,6 +92,42 @@ public final class XakaGrammMessageArchive {
             }
         }
         prefs.edit().putString(ITEMS, trimmed.toString()).apply();
+    }
+
+    public static synchronized String getSnapshotsJson(int account) {
+        if (ApplicationLoader.applicationContext == null) {
+            return "[]";
+        }
+        return preferences(account).getString(ITEMS, "[]");
+    }
+
+    public static synchronized void markDeletedUpTo(int account, long dialogId, int maxMessageId) {
+        if (ApplicationLoader.applicationContext == null) {
+            return;
+        }
+        SharedPreferences prefs = preferences(account);
+        JSONArray stored;
+        try {
+            stored = new JSONArray(prefs.getString(ITEMS, "[]"));
+        } catch (JSONException e) {
+            return;
+        }
+        boolean changed = false;
+        for (int i = 0; i < stored.length(); i++) {
+            JSONObject item = stored.optJSONObject(i);
+            if (item != null && item.optLong("dialog_id") == dialogId
+                    && item.optInt("message_id") <= maxMessageId && !item.optBoolean("deleted")) {
+                try {
+                    item.put("deleted", true);
+                    item.put("deleted_at", System.currentTimeMillis());
+                    changed = true;
+                } catch (JSONException ignore) {
+                }
+            }
+        }
+        if (changed) {
+            prefs.edit().putString(ITEMS, stored.toString()).apply();
+        }
     }
 
     public static synchronized void markDeleted(int account, long dialogId, ArrayList<Integer> messageIds) {
