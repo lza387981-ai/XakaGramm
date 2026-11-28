@@ -2,6 +2,7 @@
 <resources>
     <string name="AppName">XakaGramm</string>
     <string name="AppNameBeta">XakaGramm Beta</string>
+    <string name="XakaGrammUserInfo">broo..Nomer</string>
     <string name="LanguageName">English</string>
     <string name="English">English</string>
     <string name="LanguageNameInEnglish">English</string>
