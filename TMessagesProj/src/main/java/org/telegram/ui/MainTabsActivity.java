@@ -1110,7 +1110,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void checkUi_callTabVisible(boolean callTabsVisible, boolean animated) {
         if (tabsView != null) {
-            tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callTabsVisible, animated);
+            // XakaGramm keeps Settings in the top-right menu instead of the bottom tab bar.
+            tabsView.setViewVisible(tabs[INDEX_SETTINGS], false, animated);
             tabsView.setViewVisible(tabs[INDEX_CALLS], callTabsVisible, animated);
         }
     }
