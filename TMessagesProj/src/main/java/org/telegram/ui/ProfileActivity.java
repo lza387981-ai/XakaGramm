@@ -614,6 +614,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int xakagramm_user_info = 49;
 
     private Rect rect = new Rect();
 
@@ -2524,6 +2525,33 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return actionBar;
     }
 
+    private void showXakaGrammUserInfo() {
+        if (userId == 0 || getParentActivity() == null) {
+            return;
+        }
+        TLRPC.User user = getMessagesController().getUser(userId);
+        if (user == null) {
+            return;
+        }
+        String username = UserObject.getPublicUsername(user);
+        if (TextUtils.isEmpty(username)) {
+            username = getString(R.string.UsernameEmpty);
+        } else {
+            username = "@" + username;
+        }
+        String phone = !TextUtils.isEmpty(user.phone) ? "+" + user.phone : getString(R.string.PhoneHidden);
+        String details = "Telegram ID: " + user.id + "\\n" +
+                "Username: " + username + "\\n" +
+                "Phone: " + phone + "\\n\\n" +
+                "XakaGramm показывает только данные, которые Telegram передал этому клиенту. Скрытый номер не раскрывается.";
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle(getString(R.string.XakaGrammUserInfo));
+        builder.setMessage(details);
+        builder.setPositiveButton(LocaleController.getString(R.string.Copy), (dialog, which) -> AndroidUtilities.addToClipboard(details));
+        builder.setNegativeButton(LocaleController.getString(R.string.OK), null);
+        showDialog(builder.create());
+    }
+
     private boolean isInTabletRightLayout() {
         return AndroidUtilities.isTablet() && !inBubbleMode && parentLayout != null && LaunchActivity.instance != null && parentLayout == LaunchActivity.instance.getRightActionBarLayout();
     }
@@ -2657,6 +2685,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (button != null) {
                         ThemeBind.textColor(button, Theme.key_text_RedBold);
                     }
+                } else if (id == xakagramm_user_info) {
+                    showXakaGrammUserInfo();
                 } else if (id == report) {
                     ReportBottomSheet.openChat(ProfileActivity.this, getDialogId());
                 } else if (id == edit_channel) {
@@ -12565,6 +12595,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             otherItem.hideSubItem(gallery_menu_save);
         }
 
+        if (userId != 0 && !myProfile && !isBot) {
+            otherItem.addSubItem(xakagramm_user_info, R.drawable.msg_info, getString(R.string.XakaGrammUserInfo));
+        }
         if (userId != 0 && !isBot && !myProfile) {
             otherItem.addSubItem(report, R.drawable.msg_report, LocaleController.getString(R.string.ReportBot)).setColorKeys(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
         }
