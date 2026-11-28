@@ -12661,7 +12661,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             String nftTitle = equippedIndex >= 0
                     ? XakaStars.getItemArt(equippedIndex) + "  Мой XakaNFT"
                     : "★  Мой XakaNFT";
-            otherItem.addSubItem(xakagramm_nft_profile, R.drawable.msg_gift, nftTitle);
+            otherItem.addSubItem(xakagramm_nft_profile, R.drawable.msg_info, nftTitle);
         }
         if (userId != 0 && !isBot && !myProfile) {
             otherItem.addSubItem(report, R.drawable.msg_report, LocaleController.getString(R.string.ReportBot)).setColorKeys(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
