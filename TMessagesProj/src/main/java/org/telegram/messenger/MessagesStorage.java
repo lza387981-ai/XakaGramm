@@ -13540,6 +13540,8 @@ public class MessagesStorage extends BaseController {
         if (messages == null || messages.isEmpty()) {
             return;
         }
+        // Keep a local snapshot before Telegram's normal cache can later remove the message.
+        XakaGrammMessageArchive.capture(currentAccount, messages);
         if (useQueue) {
             storageQueue.postRunnable(() -> putMessagesInternal(messages, withTransaction, doNotUpdateDialogDate, downloadMask, ifNoLastMessage, mode, threadMessageId));
         } else {
