@@ -167,6 +167,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.XakaStars;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
@@ -615,6 +616,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
     private final static int xakagramm_user_info = 49;
+    private final static int xakagramm_nft_profile = 50;
 
     private Rect rect = new Rect();
 
@@ -2552,6 +2554,59 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         showDialog(builder.create());
     }
 
+    private void showXakaNFTProfileCard() {
+        if (getParentActivity() == null || !myProfile) {
+            return;
+        }
+        String equipped = XakaStars.getEquipped(currentAccount);
+        int index = XakaStars.indexOf(equipped);
+        LinearLayout card = new LinearLayout(getParentActivity());
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER);
+        card.setPadding(dp(24), dp(22), dp(24), dp(18));
+
+        TextView art = new TextView(getParentActivity());
+        art.setText(index >= 0 ? XakaStars.getItemArt(index) : "★");
+        art.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
+        art.setGravity(Gravity.CENTER);
+        card.addView(art, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView name = new TextView(getParentActivity());
+        name.setText(index >= 0 ? XakaStars.getItemName(index) : "Коллекция XakaNFT");
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        name.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
+        name.setGravity(Gravity.CENTER);
+        card.addView(name, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView rarity = new TextView(getParentActivity());
+        rarity.setText(index >= 0 ? XakaStars.getItemRarity(index) : "Пока ничего не выбрано");
+        rarity.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        rarity.setGravity(Gravity.CENTER);
+        rarity.setPadding(0, dp(5), 0, dp(12));
+        card.addView(rarity, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView balance = new TextView(getParentActivity());
+        balance.setText("★ " + XakaStars.getBalance(currentAccount) + "  ·  NFT в коллекции: " + XakaStars.getOwnedIds(currentAccount).length);
+        balance.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        balance.setGravity(Gravity.CENTER);
+        card.addView(balance, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView disclaimer = new TextView(getParentActivity());
+        disclaimer.setText("Виртуальные предметы XakaGramm. Видны только на этом устройстве и не связаны с Telegram Stars.");
+        disclaimer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        disclaimer.setGravity(Gravity.CENTER);
+        disclaimer.setPadding(0, dp(12), 0, 0);
+        card.addView(disclaimer, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("XakaNFT");
+        builder.setView(card);
+        builder.setPositiveButton("Коллекция", (dialog, which) -> showXakaNFTCollection());
+        builder.setNeutralButton("Магазин", (dialog, which) -> showXakaNFTShop());
+        builder.setNegativeButton(LocaleController.getString(R.string.Close), null);
+        showDialog(builder.create());
+    }
+
     private boolean isInTabletRightLayout() {
         return AndroidUtilities.isTablet() && !inBubbleMode && parentLayout != null && LaunchActivity.instance != null && parentLayout == LaunchActivity.instance.getRightActionBarLayout();
     }
@@ -2687,6 +2742,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 } else if (id == xakagramm_user_info) {
                     showXakaGrammUserInfo();
+                } else if (id == xakagramm_nft_profile) {
+                    showXakaNFTProfileCard();
                 } else if (id == report) {
                     ReportBottomSheet.openChat(ProfileActivity.this, getDialogId());
                 } else if (id == edit_channel) {
@@ -12597,6 +12654,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         if (userId != 0 && !myProfile && !isBot) {
             otherItem.addSubItem(xakagramm_user_info, R.drawable.msg_info, getString(R.string.XakaGrammUserInfo));
+        }
+        if (myProfile) {
+            String equippedXakaNft = XakaStars.getEquipped(currentAccount);
+            int equippedIndex = XakaStars.indexOf(equippedXakaNft);
+            String nftTitle = equippedIndex >= 0
+                    ? XakaStars.getItemArt(equippedIndex) + "  Мой XakaNFT"
+                    : "★  Мой XakaNFT";
+            otherItem.addSubItem(xakagramm_nft_profile, R.drawable.msg_gift, nftTitle);
         }
         if (userId != 0 && !isBot && !myProfile) {
             otherItem.addSubItem(report, R.drawable.msg_report, LocaleController.getString(R.string.ReportBot)).setColorKeys(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
