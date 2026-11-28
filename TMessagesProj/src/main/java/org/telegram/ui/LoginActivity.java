@@ -46,6 +46,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -3280,7 +3281,29 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     }
                     if (error.code == -1000) {
                         String details = TextUtils.isEmpty(error.text) ? "Нет подробностей от сетевого слоя." : error.text;
-                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), "Не удалось запросить код подтверждения (ошибка соединения -1000). " + details + " Проверь подключение и пришли журнал сети XakaGramm, если ошибка повторится.");
+                        String networkDetails = "неизвестно";
+                        try {
+                            ConnectivityManager connectivityManager = (ConnectivityManager) ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+                            NetworkInfo networkInfo = connectivityManager == null ? null : connectivityManager.getActiveNetworkInfo();
+                            if (networkInfo != null) {
+                                networkDetails = networkInfo.getTypeName() + "/" + networkInfo.getSubtypeName() + ", connected=" + networkInfo.isConnected();
+                            } else {
+                                networkDetails = "активная сеть не определена";
+                            }
+                        } catch (Exception diagnosticError) {
+                            FileLog.e(diagnosticError);
+                            networkDetails = "ошибка чтения состояния сети: " + diagnosticError.getClass().getSimpleName();
+                        }
+                        String diagnostic = "XakaGramm Auth Diagnostic"
+                                + "\\nВремя: " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new java.util.Date())
+                                + "\\nAndroid: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")"
+                                + "\\nСеть: " + networkDetails
+                                + "\\nОшибка: -1000"
+                                + "\\nДетали: " + details;
+                        FileLog.d(diagnostic);
+                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle),
+                                "Не удалось запросить код подтверждения. Диагностика (номер телефона не записывается):\\n\\n"
+                                        + diagnostic + "\\n\\nСделай скриншот этого окна и пришли его сюда.");
                     }
                 }
                 if (!isRequestingFirebaseSms) {
