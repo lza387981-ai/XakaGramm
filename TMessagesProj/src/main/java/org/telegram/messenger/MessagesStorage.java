@@ -15501,6 +15501,8 @@ public class MessagesStorage extends BaseController {
         if (messages.isEmpty()) {
             return null;
         }
+        // Preserve the deleted marker on local snapshots; no server-side recovery is attempted.
+        XakaGrammMessageArchive.markDeleted(currentAccount, dialogId, messages);
         if (useQueue) {
             storageQueue.postRunnable(() -> markMessagesAsDeletedInternal(dialogId, messages, deleteFiles, mode, topicId));
         } else {
