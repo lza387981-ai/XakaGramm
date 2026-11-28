@@ -135,6 +135,8 @@ import org.telegram.messenger.utils.FBool;
 import org.telegram.messenger.utils.GradientProtectionDrawable;
 import org.telegram.messenger.utils.SearchTextWatcher;
 import org.telegram.tgnet.ConnectionsManager;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -13291,6 +13293,62 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private void showXakaGrammArchive() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        JSONArray snapshots;
+        try {
+            snapshots = new JSONArray(XakaGrammMessageArchive.getSnapshotsJson(currentAccount));
+        } catch (Exception e) {
+            snapshots = new JSONArray();
+        }
+        ArrayList<JSONObject> deletedItems = new ArrayList<>();
+        for (int i = snapshots.length() - 1; i >= 0; i--) {
+            JSONObject item = snapshots.optJSONObject(i);
+            if (item != null && item.optBoolean("deleted", false)) {
+                deletedItems.add(item);
+            }
+        }
+        if (deletedItems.isEmpty()) {
+            showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle("XakaGramm — удалённые сообщения")
+                    .setMessage("Пока нет сохранённых сообщений, которые собеседник удалил. Архив хранит только сообщения, полученные после установки XakaGramm.")
+                    .setPositiveButton(getString(R.string.OK), null)
+                    .create());
+            return;
+        }
+
+        CharSequence[] labels = new CharSequence[deletedItems.size()];
+        for (int i = 0; i < deletedItems.size(); i++) {
+            JSONObject item = deletedItems.get(i);
+            String body = item.optString("text", "");
+            if (body.length() > 72) {
+                body = body.substring(0, 72) + "…";
+            }
+            labels[i] = body + "  ·  🗑";
+        }
+
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle("XakaGramm — удалённые сообщения")
+                .setItems(labels, (dialog, which) -> {
+                    JSONObject item = deletedItems.get(which);
+                    String body = item.optString("text", "");
+                    long dialogId = item.optLong("dialog_id");
+                    int messageId = item.optInt("message_id");
+                    String details = body + "\n\n🗑 Собеседник удалил сообщение"
+                            + "\nID чата: " + dialogId
+                            + "\nID сообщения: " + messageId;
+                    showDialog(new AlertDialog.Builder(getParentActivity())
+                            .setTitle("Сохранённая копия")
+                            .setMessage(details)
+                            .setPositiveButton(getString(R.string.OK), null)
+                            .create());
+                })
+                .setNegativeButton(getString(R.string.Close), null)
+                .create());
+    }
+
     private void showItemOptions() {
         ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
@@ -13394,6 +13452,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
             presentFragment(new ChatActivity(args));
         });
+        io.add(R.drawable.msg_delete, "XakaGramm — удалённые сообщения", this::showXakaGrammArchive);
         if (ApplicationLoader.applicationLoaderInstance != null) {
             ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
         }
