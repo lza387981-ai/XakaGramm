@@ -3275,6 +3275,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             AlertsCreator.processError(currentAccount, error, LoginActivity.this, req, phoneInputData.phoneNumber);
                         }
                     }
+                    if (error.code == -1000) {
+                        String details = TextUtils.isEmpty(error.text) ? "Нет подробностей от сетевого слоя." : error.text;
+                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), "Не удалось запросить код подтверждения (ошибка соединения -1000). " + details + " Проверь подключение и пришли журнал сети XakaGramm, если ошибка повторится.");
+                    }
                 }
                 if (!isRequestingFirebaseSms) {
                     needHideProgress(false);
