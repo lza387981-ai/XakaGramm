@@ -30,14 +30,37 @@ jobs:
         with:
           packages: 'platform-tools'
 
+      - name: Cache Android build tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-36
+            ${{ env.ANDROID_HOME }}/build-tools/36.0.0
+            ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+            ${{ env.ANDROID_HOME }}/cmake/3.22.1
+          key: android-sdk-${{ runner.os }}-api36-ndk27.2-cmake3.22
+
       - name: Install Android toolchains
         run: |
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache native build intermediates
+        uses: actions/cache@v4
+        with:
+          path: |
+            TMessagesProj/.cxx
+            TMessagesProj/build/intermediates/cxx
+          key: xakagramm-native-${{ runner.os }}-${{ hashFiles('TMessagesProj/jni/**', 'TMessagesProj/build.gradle', 'gradle.properties') }}-${{ github.sha }}
+          restore-keys: |
+            xakagramm-native-${{ runner.os }}-${{ hashFiles('TMessagesProj/jni/**', 'TMessagesProj/build.gradle', 'gradle.properties') }}-
+
       - name: Build APK
         run: |
           chmod +x ./gradlew
-          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --stacktrace
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --build-cache --parallel --max-workers=2 --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
