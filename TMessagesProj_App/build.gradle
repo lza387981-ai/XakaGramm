@@ -94,6 +94,9 @@ android {
         }
 
         release {
+            // Keep XakaGramm installable alongside the official Telegram app.
+            // This package is already registered in the bundled google-services.json.
+            applicationIdSuffix ".web"
             debuggable false
             jniDebuggable false
             signingConfig signingConfigs.release
