@@ -2540,9 +2540,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             username = "@" + username;
         }
         String phone = !TextUtils.isEmpty(user.phone) ? "+" + user.phone : getString(R.string.PhoneHidden);
-        String details = "Telegram ID: " + user.id + "\\n" +
-                "Username: " + username + "\\n" +
-                "Phone: " + phone + "\\n\\n" +
+        String details = "Telegram ID: " + user.id + "\n" +
+                "Username: " + username + "\n" +
+                "Phone: " + phone + "\n\n" +
                 "XakaGramm показывает только данные, которые Telegram передал этому клиенту. Скрытый номер не раскрывается.";
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         builder.setTitle(getString(R.string.XakaGrammUserInfo));
