@@ -45,6 +45,7 @@ import org.telegram.messenger.PushListenerController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.StatsController;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.XakaGhostMode;
 import org.telegram.messenger.Utilities;
 import org.telegram.utils.proxy.WebProxyConnectionTester;
 import org.telegram.utils.proxy.WebProxyTransport;
@@ -422,6 +423,24 @@ public class ConnectionsManager extends BaseController {
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
+        }
+        // XakaGramm Ghost Mode request filters.
+        if (XakaGhostMode.hideTypingStatus() && (object instanceof TLRPC.TL_messages_setTyping || object instanceof TLRPC.TL_messages_setEncryptedTyping)) {
+            return;
+        }
+        if (XakaGhostMode.hideOnlineStatus() && object instanceof TLRPC.TL_account_updateStatus) {
+            ((TLRPC.TL_account_updateStatus) object).offline = true;
+        }
+        if (XakaGhostMode.blockReadReceipts() && (object instanceof TLRPC.TL_messages_readHistory || object instanceof TLRPC.TL_messages_readEncryptedHistory || object instanceof TLRPC.TL_messages_readDiscussion || object instanceof TLRPC.TL_messages_readMessageContents || object instanceof TLRPC.TL_channels_readHistory || object instanceof TLRPC.TL_channels_readMessageContents)) {
+            TLRPC.TL_messages_affectedMessages fake = new TLRPC.TL_messages_affectedMessages();
+            fake.pts = -1;
+            fake.pts_count = 0;
+            try {
+                if (onComplete != null) onComplete.run(fake, null);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            return;
         }
         try {
             NativeByteBuffer buffer = new NativeByteBuffer(object.getObjectSize());
