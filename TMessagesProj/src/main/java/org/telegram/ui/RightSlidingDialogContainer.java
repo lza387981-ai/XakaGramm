@@ -8,14 +8,12 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.util.Log;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
-import androidx.core.view.ViewCompat;
 import androidx.dynamicanimation.animation.FloatValueHolder;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
@@ -62,7 +60,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
         if (fragment.onFragmentCreate()) {
             fragment.setInPreviewMode(true);
             fragment.setParentLayout(navigationLayout);
-            View view = fragment.performCreateView(getContext());
+            View view = fragment.createView(getContext());
 
             fragment.onResume();
             addView(currentFragmentView = view);
@@ -93,7 +91,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                     fragment.onTransitionAnimationEnd(true, false);
                     openedProgress = 1f;
                     updateOpenAnimationProgress();
-                    openAnimationFinished(false);
+                    openAnimationFinished();
                     return;
                 }
                 notificationsLocker.lock();
@@ -117,7 +115,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                         fragment.onTransitionAnimationEnd(true, false);
                         openedProgress = 1f;
                         updateOpenAnimationProgress();
-                        openAnimationFinished(false);
+                        openAnimationFinished();
                     }
                 });
                 openAnimator.setDuration(250);
@@ -127,7 +125,6 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
             }
 
             fragment.setPreviewDelegate(() -> finishPreview());
-            ViewCompat.requestApplyInsets(this);
         }
     }
 
@@ -281,7 +278,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
             }
 
-            openAnimationFinished(false);
+            openAnimationFinished();
 
             return;
         }
@@ -309,7 +306,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
                 }
 
-                openAnimationFinished(false);
+                openAnimationFinished();
 
             }
         });
@@ -406,7 +403,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
                                     return;
                                 }
                                 openAnimator = null;
-                                openAnimationFinished(true);
+                                openAnimationFinished();
                             }
                         });
                         openAnimator.setDuration(250);
@@ -452,7 +449,7 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
         }
     }
 
-    public void openAnimationFinished(boolean backward) {
+    public void openAnimationFinished() {
 
     }
 

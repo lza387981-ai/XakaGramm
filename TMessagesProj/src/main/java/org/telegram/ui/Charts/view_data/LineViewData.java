@@ -35,14 +35,7 @@ public class LineViewData {
 
     public float alpha = 1f;
 
-    private Theme.ResourcesProvider resourcesProvider;
-
-    public LineViewData(ChartData.Line line, boolean bar) {
-        this(line, bar, null);
-    }
-
-    public LineViewData(ChartData.Line line, boolean bar, Theme.ResourcesProvider resourcesProvider) {
-        this.resourcesProvider = resourcesProvider;
+    public LineViewData(ChartData.Line line) {
         this.line = line;
 
         paint.setStrokeWidth(AndroidUtilities.dpf2(2));
@@ -62,15 +55,15 @@ public class LineViewData {
         selectionPaint.setColor(line.color);
 
 
-        linesPath = new float[bar ? (8 * line.y.length) : line.y.length << 2];
-        linesPathBottom = new float[bar ? (8 * line.y.length) : line.y.length << 2];
+        linesPath = new float[line.y.length << 2];
+        linesPathBottom = new float[line.y.length << 2];
     }
 
     public void updateColors() {
         if (line.colorKey >= 0 && Theme.hasThemeKey(line.colorKey)) {
-            lineColor = Theme.getColor(line.colorKey, resourcesProvider);
+            lineColor = Theme.getColor(line.colorKey);
         } else {
-            int color = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+            int color = Theme.getColor(Theme.key_windowBackgroundWhite);
             boolean darkBackground = ColorUtils.calculateLuminance(color) < 0.5f;
             lineColor = darkBackground ? line.colorDark : line.color;
         }

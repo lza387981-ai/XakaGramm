@@ -1,8 +1,20 @@
 package org.telegram.messenger;
 
 import android.app.backup.BackupAgentHelper;
+import android.app.backup.BackupDataInput;
+import android.app.backup.BackupDataOutput;
 import android.app.backup.BackupManager;
+import android.app.backup.FullBackupDataOutput;
+import android.app.backup.RestoreObserver;
 import android.app.backup.SharedPreferencesBackupHelper;
+import android.content.Context;
+import android.os.ParcelFileDescriptor;
+import android.util.Log;
+
+import org.telegram.tgnet.TLRPC;
+
+import java.io.IOException;
+import java.util.ArrayList;
 
 public class BackupAgent extends BackupAgentHelper {
 
@@ -14,9 +26,9 @@ public class BackupAgent extends BackupAgentHelper {
         addHelper("prefs", helper);
     }
 
-    public static void requestBackup() {
+    public static void requestBackup(Context context) {
         if (backupManager == null) {
-            backupManager = new BackupManager(ApplicationLoader.applicationContext);
+            backupManager = new BackupManager(context);
         }
         backupManager.dataChanged();
     }

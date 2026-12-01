@@ -7,7 +7,6 @@ import androidx.annotation.Nullable;
 
 import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_update;
 
 public class MemberRequestsController extends BaseController {
 
@@ -58,15 +57,14 @@ public class MemberRequestsController extends BaseController {
             AndroidUtilities.runOnUIThread(() -> {
                 if (error == null) {
                     TLRPC.TL_messages_chatInviteImporters importers = (TLRPC.TL_messages_chatInviteImporters) response;
-                    if (lastImporter == null && isEmptyQuery)
-                        firstImportersCache.put(chatId, importers);
+                    firstImportersCache.put(chatId, importers);
                 }
                 onComplete.run(response, error);
             });
         });
     }
 
-    public void onPendingRequestsUpdated(TL_update.TL_updatePendingJoinRequests update) {
+    public void onPendingRequestsUpdated(TLRPC.TL_updatePendingJoinRequests update) {
         long peerId = MessageObject.getPeerId(update.peer);
         firstImportersCache.put(-peerId, null);
         TLRPC.ChatFull chatFull = getMessagesController().getChatFull(-peerId);

@@ -104,10 +104,6 @@ void TL_api_request::serializeToStream(NativeByteBuffer *stream) {
 }
 
 void TL_api_response::readParamsEx(NativeByteBuffer *stream, uint32_t bytes, bool &error) {
-    if (bytes < 4 || stream->position() < 4 || bytes - 4 > stream->remaining()) {
-        error = true;
-        return;
-    }
     response = std::unique_ptr<NativeByteBuffer>(new NativeByteBuffer(stream->bytes() + stream->position() - 4, bytes));
     stream->skip((uint32_t) (bytes - 4));
 }
@@ -203,7 +199,7 @@ void TL_resPQ::readParams(NativeByteBuffer *stream, int32_t instanceNum, bool &e
         return;
     }
     uint32_t count = stream->readUint32(&error);
-    if (error || count > (stream->limit() - stream->position()) / sizeof(int64_t)) {
+    if (count * sizeof(int64_t) + stream->position() > stream->limit()) {
         error = true;
         return;
     }
@@ -463,7 +459,7 @@ void TL_msgs_state_req::readParams(NativeByteBuffer *stream, int32_t instanceNum
         return;
     }
     uint32_t count = stream->readUint32(&error);
-    if (error || count > (stream->limit() - stream->position()) / sizeof(int64_t)) {
+    if (count * sizeof(int64_t) + stream->position() > stream->limit()) {
         error = true;
         return;
     }
@@ -552,7 +548,7 @@ void TL_msgs_all_info::readParams(NativeByteBuffer *stream, int32_t instanceNum,
         return;
     }
     uint32_t count = stream->readUint32(&error);
-    if (error || count > (stream->limit() - stream->position()) / sizeof(int64_t)) {
+    if (count * sizeof(int64_t) + stream->position() > stream->limit()) {
         error = true;
         return;
     }
@@ -624,7 +620,7 @@ void TL_msgs_ack::readParams(NativeByteBuffer *stream, int32_t instanceNum, bool
         return;
     }
     uint32_t count = stream->readUint32(&error);
-    if (error || count > (stream->limit() - stream->position()) / sizeof(int64_t)) {
+    if (count * sizeof(int64_t) + stream->position() > stream->limit()) {
         error = true;
         return;
     }
@@ -690,10 +686,6 @@ void TL_message::readParams(NativeByteBuffer *stream, int32_t instanceNum, bool 
     msg_id = stream->readInt64(&error);
     seqno = stream->readInt32(&error);
     bytes = stream->readInt32(&error);
-    if (error || bytes < 0 || (uint32_t) bytes > stream->remaining()) {
-        error = true;
-        return;
-    }
     TLObject *object = ConnectionsManager::getInstance(instanceNum).TLdeserialize(nullptr, (uint32_t) bytes, stream);
     if (object == nullptr) {
         unparsedBody = std::unique_ptr<NativeByteBuffer>(new NativeByteBuffer(stream->bytes() + stream->position(), (uint32_t) bytes));
@@ -733,7 +725,7 @@ void TL_msg_resend_req::readParams(NativeByteBuffer *stream, int32_t instanceNum
         return;
     }
     uint32_t count = stream->readUint32(&error);
-    if (error || count > (stream->limit() - stream->position()) / sizeof(int64_t)) {
+    if (count * sizeof(int64_t) + stream->position() > stream->limit()) {
         error = true;
         return;
     }
@@ -946,19 +938,6 @@ void TL_invokeAfterMsg::serializeToStream(NativeByteBuffer *stream) {
 void invokeWithLayer::serializeToStream(NativeByteBuffer *stream) {
     stream->writeInt32(constructor);
     stream->writeInt32(layer);
-    query->serializeToStream(stream);
-}
-
-void invokeWithGooglePlayIntegrity::serializeToStream(NativeByteBuffer *stream) {
-    stream->writeInt32(constructor);
-    stream->writeString(nonce);
-    stream->writeString(token);
-    query->serializeToStream(stream);
-}
-
-void invokeWithReCaptcha::serializeToStream(NativeByteBuffer *stream) {
-    stream->writeInt32(constructor);
-    stream->writeString(token);
     query->serializeToStream(stream);
 }
 

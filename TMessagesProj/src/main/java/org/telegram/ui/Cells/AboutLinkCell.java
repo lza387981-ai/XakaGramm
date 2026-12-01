@@ -8,8 +8,6 @@
 
 package org.telegram.ui.Cells;
 
-import static org.telegram.messenger.AndroidUtilities.dp;
-
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -26,7 +24,6 @@ import android.os.Build;
 import android.text.Layout;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
-import android.text.Spanned;
 import android.text.StaticLayout;
 import android.text.TextUtils;
 import android.text.style.ClickableSpan;
@@ -55,7 +52,6 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
@@ -67,14 +63,15 @@ import org.telegram.ui.Components.URLSpanNoUnderline;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
+import com.exteragram.messenger.ExteraConfig;
+
+public class AboutLinkCell extends FrameLayout {
 
     private StaticLayout textLayout;
     private String oldText;
     private int textX;
     private int textY;
     private SpannableStringBuilder stringBuilder;
-    private CharSequence accessibilityText;
     private TextView valueTextView;
     private TextView showMoreTextView;
     private FrameLayout showMoreTextBackgroundView;
@@ -95,6 +92,8 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
     private FrameLayout container;
     private Drawable rippleBackground;
+    
+    private boolean needDivider;
 
     private StaticLayout firstThreeLinesLayout;
     private StaticLayout[] nextLinesLayouts = null;
@@ -122,21 +121,22 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
         valueTextView = new TextView(context);
         valueTextView.setVisibility(GONE);
-        ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
+        valueTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
         valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        valueTextView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR));
         valueTextView.setLines(1);
         valueTextView.setMaxLines(1);
         valueTextView.setSingleLine(true);
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         valueTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         valueTextView.setFocusable(false);
-        container.addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 18, 0, 18, 10));
+        container.addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 23, 0, 23, 10));
 
         bottomShadow = new FrameLayout(context);
         Drawable shadowDrawable = context.getResources().getDrawable(R.drawable.gradient_bottom).mutate();
-        ThemeBind.drawableColorFilter(this, shadowDrawable, Theme.key_windowBackgroundWhite, resourcesProvider, PorterDuff.Mode.SRC_ATOP);
+        shadowDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), PorterDuff.Mode.SRC_ATOP));
         bottomShadow.setBackground(shadowDrawable);
-        addView(bottomShadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 12, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 16, 0, 16, 0));
+        addView(bottomShadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 12, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 0, 0, 0, 0));
 
         addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.FILL_HORIZONTAL));
 
@@ -160,57 +160,37 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             protected void onDraw(Canvas canvas) {
                 if (pressed) {
                     AndroidUtilities.rectTmp.set(0, 0, getWidth(), getHeight());
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(4), dp(4), Theme.chat_urlPaint);
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(4), AndroidUtilities.dp(4), Theme.chat_urlPaint);
                 }
                 super.onDraw(canvas);
             }
         };
-        ThemeBind.textColor(showMoreTextView, Theme.key_windowBackgroundWhiteBlueText, resourcesProvider);
+        showMoreTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
         showMoreTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        showMoreTextView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR));
         showMoreTextView.setLines(1);
         showMoreTextView.setMaxLines(1);
         showMoreTextView.setSingleLine(true);
-        showMoreTextView.setText(LocaleController.getString(R.string.DescriptionMore));
+        showMoreTextView.setText(LocaleController.getString("DescriptionMore", R.string.DescriptionMore));
         showMoreTextView.setOnClickListener(e -> {
             updateCollapse(true, true);
         });
-        showMoreTextView.setPadding(dp(2), 0, dp(2), 0);
+        showMoreTextView.setPadding(AndroidUtilities.dp(2), 0, AndroidUtilities.dp(2), 0);
         showMoreTextBackgroundView = new FrameLayout(context);
         showMoreBackgroundDrawable = context.getResources().getDrawable(R.drawable.gradient_left).mutate();
-        ThemeBind.drawableColorFilter(this, showMoreBackgroundDrawable, Theme.key_windowBackgroundWhite, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        showMoreBackgroundDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), PorterDuff.Mode.MULTIPLY));
         showMoreTextBackgroundView.setBackground(showMoreBackgroundDrawable);
         showMoreTextBackgroundView.setPadding(
-            showMoreTextBackgroundView.getPaddingLeft() + dp(4),
-            dp(1),
+            showMoreTextBackgroundView.getPaddingLeft() + AndroidUtilities.dp(4),
+            AndroidUtilities.dp(1),
             0,
-            dp(3)
+            AndroidUtilities.dp(3)
         );
         showMoreTextBackgroundView.addView(showMoreTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-        addView(showMoreTextBackgroundView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.BOTTOM, 18 - showMoreTextBackgroundView.getPaddingLeft() / AndroidUtilities.density, 0, 18 - showMoreTextBackgroundView.getPaddingRight() / AndroidUtilities.density, 6));
+        addView(showMoreTextBackgroundView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.BOTTOM, 22 - showMoreTextBackgroundView.getPaddingLeft() / AndroidUtilities.density, 0, 22 - showMoreTextBackgroundView.getPaddingRight() / AndroidUtilities.density, 6));
         backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
 
         setWillNotDraw(false);
-    }
-
-    protected int processColor(int color) {
-        return color;
-    }
-
-    private int lastRippleColor;
-
-    @Override
-    public void updateColors() {
-        Theme.profile_aboutTextPaint.linkColor = processColor(Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider));
-        try {
-            final int rippleColor = Theme.getColor(Theme.key_listSelector, resourcesProvider);
-            if (rippleBackground != null && rippleColor != lastRippleColor) { // recoloring a RippleDrawable allocates a ColorStateList
-                lastRippleColor = rippleColor;
-                Theme.setSelectorDrawableColor(rippleBackground, rippleColor, true);
-            }
-            backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
     }
 
     @Override
@@ -270,8 +250,6 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     private Paint backgroundPaint = new Paint();
     @Override
     public void draw(Canvas canvas) {
-        super.draw(canvas);
-
         View parent = (View) getParent();
         float alpha = parent == null ? 1f : (float) Math.pow(parent.getAlpha(), 2f);
 
@@ -296,20 +274,22 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         }
 
         container.draw(canvas);
+
+        super.draw(canvas);
     }
 
-    final float SPACE = dp(3f);
+    final float SPACE = AndroidUtilities.dp(3f);
     private void drawText(Canvas canvas) {
         canvas.save();
-        canvas.clipRect(dp(18 - 8), dp(8), getWidth() - dp(18), getHeight());
-        canvas.translate(textX = dp(18), 0);
+        canvas.clipRect(AndroidUtilities.dp(23 - 8), AndroidUtilities.dp(8), getWidth() - AndroidUtilities.dp(23), getHeight());
+        canvas.translate(textX = AndroidUtilities.dp(23), 0);
         if (links != null && links.draw(canvas)) {
             invalidate();
         }
-        canvas.translate(0, textY = dp(8));
+        canvas.translate(0, textY = AndroidUtilities.dp(8));
 
         try {
-            Theme.profile_aboutTextPaint.linkColor = processColor(Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider));
+            Theme.profile_aboutTextPaint.linkColor = Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider);
             if (firstThreeLinesLayout == null || !shouldExpand) {
                 if (textLayout != null) {
                     textLayout.draw(canvas);
@@ -338,7 +318,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                             layout.draw(canvas);
                             canvas.restoreToCount(c);
                             x += layout.getLineRight(0) + SPACE;
-                            y += layout.getLineBottom(0) + layout.getTopPadding() - 1;
+                            y += layout.getLineBottom(0) + layout.getTopPadding();
                         }
                     }
                 }
@@ -367,11 +347,11 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         invalidate();
     }
 
-    public void setText(String text, boolean parseLinks) {
-        setTextAndValue(text, null, parseLinks);
+    public void setText(String text, boolean parseLinks, boolean divider) {
+        setTextAndValue(text, null, parseLinks, divider);
     }
 
-    public void setTextAndValue(String text, String value, boolean parseLinks) {
+    public void setTextAndValue(String text, String value, boolean parseLinks, boolean divider) {
         if (TextUtils.isEmpty(text) || TextUtils.equals(text, oldText)) {
             return;
         }
@@ -381,11 +361,10 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             oldText = text;
         }
         stringBuilder = new SpannableStringBuilder(oldText);
-        accessibilityText = null;
+        stringBuilder = new SpannableStringBuilder(Emoji.replaceEmoji(stringBuilder, Theme.profile_aboutTextPaint.getFontMetricsInt(), AndroidUtilities.dp(20), false));
         MessageObject.addLinks(false, stringBuilder, false, false, !parseLinks);
-        Emoji.replaceEmoji(stringBuilder, Theme.profile_aboutTextPaint.getFontMetricsInt(), false);
         if (lastMaxWidth <= 0) {
-            lastMaxWidth = AndroidUtilities.displaySize.x - dp(18 + 18);
+            lastMaxWidth = AndroidUtilities.displaySize.x - AndroidUtilities.dp(23 + 23);
         }
         checkTextLayout(lastMaxWidth, true);
         updateHeight();
@@ -396,6 +375,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             valueTextView.setText(value);
             valueTextView.setVisibility(VISIBLE);
         }
+        needDivider = divider;
         if (wasValueVisibility != valueTextView.getVisibility()) {
             checkTextLayout(lastMaxWidth, true);
         }
@@ -422,29 +402,27 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 final Layout layout = pressedLinkLayout;
                 final float yOffset = pressedLinkYOffset;
 
-                if (getContext() != null) {
-                    ClickableSpan pressedLinkFinal = (ClickableSpan) pressedLink.getSpan();
-                    BottomSheet.Builder builder = new BottomSheet.Builder(getContext());
-                    builder.setTitle(url);
-                    builder.setItems(new CharSequence[]{LocaleController.getString(R.string.Open), LocaleController.getString(R.string.Copy)}, (dialog, which) -> {
-                        if (which == 0) {
-                            onLinkClick(pressedLinkFinal, layout, yOffset);
-                        } else if (which == 1) {
-                            AndroidUtilities.addToClipboard(url);
-                            if (AndroidUtilities.shouldShowClipboardToast()) {
-                                if (url.startsWith("@")) {
-                                    BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy, LocaleController.getString(R.string.UsernameCopied)).show();
-                                } else if (url.startsWith("#") || url.startsWith("$")) {
-                                    BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy, LocaleController.getString(R.string.HashtagCopied)).show();
-                                } else {
-                                    BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy, LocaleController.getString(R.string.LinkCopied)).show();
-                                }
+                ClickableSpan pressedLinkFinal = (ClickableSpan) pressedLink.getSpan();
+                BottomSheet.Builder builder = new BottomSheet.Builder(parentFragment.getParentActivity());
+                builder.setTitle(url);
+                builder.setItems(new CharSequence[]{LocaleController.getString("Open", R.string.Open), LocaleController.getString("Copy", R.string.Copy)}, (dialog, which) -> {
+                    if (which == 0) {
+                        onLinkClick(pressedLinkFinal, layout, yOffset);
+                    } else if (which == 1) {
+                        AndroidUtilities.addToClipboard(url);
+                        if (AndroidUtilities.shouldShowClipboardToast()) {
+                            if (url.startsWith("@")) {
+                                BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy, LocaleController.getString("UsernameCopied", R.string.UsernameCopied)).show();
+                            } else if (url.startsWith("#") || url.startsWith("$")) {
+                                BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy, LocaleController.getString("HashtagCopied", R.string.HashtagCopied)).show();
+                            } else {
+                                BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy, LocaleController.getString("LinkCopied", R.string.LinkCopied)).show();
                             }
                         }
-                    });
-                    builder.setOnPreDismissListener(di -> resetPressedLink());
-                    builder.show();
-                }
+                    }
+                });
+                builder.setOnPreDismissListener(di -> resetPressedLink());
+                builder.show();
 
                 pressedLink = null;
             }
@@ -456,7 +434,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             y >= showMoreTextView.getTop() &&  y <= showMoreTextView.getBottom()) {
             return null;
         }
-        if (getMeasuredWidth() > 0 && x > getMeasuredWidth() - dp(18)) {
+        if (getMeasuredWidth() > 0 && x > getMeasuredWidth() - AndroidUtilities.dp(23)) {
             return null;
         }
         LinkSpanDrawable link;
@@ -490,8 +468,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 Spannable buffer = (Spannable) textLayout.getText();
                 ClickableSpan[] link = buffer.getSpans(off, off, ClickableSpan.class);
                 if (link.length != 0 && !AndroidUtilities.isAccessibilityScreenReaderEnabled()) {
-                    LinkSpanDrawable linkDrawable = new LinkSpanDrawable(link[0], resourcesProvider, ex, ey);
-                    linkDrawable.setColor(processColor(Theme.getColor(Theme.key_chat_linkSelectBackground, resourcesProvider)));
+                    LinkSpanDrawable linkDrawable = new LinkSpanDrawable(link[0], parentFragment.getResourceProvider(), ex, ey);
                     int start = buffer.getSpanStart(link[0]);
                     int end = buffer.getSpanEnd(link[0]);
                     LinkPath path = linkDrawable.obtainNewPath();
@@ -520,12 +497,11 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                     links.removeLoading(currentLoading, true);
                 }
                 currentLoading = thisLoading = LinkSpanDrawable.LinkCollector.makeLoading(layout, pressedLink, yOffset);
-                final int color = processColor(Theme.getColor(Theme.key_chat_linkSelectBackground, resourcesProvider));
                 thisLoading.setColors(
-                    Theme.multAlpha(color, .8f),
-                    Theme.multAlpha(color, 1.3f),
-                    Theme.multAlpha(color, 1f),
-                    Theme.multAlpha(color, 4f)
+                    Theme.multAlpha(Theme.getColor(Theme.key_chat_linkSelectBackground, resourcesProvider), .8f),
+                    Theme.multAlpha(Theme.getColor(Theme.key_chat_linkSelectBackground, resourcesProvider), 1.3f),
+                    Theme.multAlpha(Theme.getColor(Theme.key_chat_linkSelectBackground, resourcesProvider), 1f),
+                    Theme.multAlpha(Theme.getColor(Theme.key_chat_linkSelectBackground, resourcesProvider), 4f)
                 );
                 thisLoading.strokePaint.setStrokeWidth(AndroidUtilities.dpf2(1.25f));
                 links.addLoading(thisLoading);
@@ -542,7 +518,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         } : null;
         if (pressedLink instanceof URLSpanNoUnderline) {
             String url = ((URLSpanNoUnderline) pressedLink).getURL();
-            if (url.startsWith("@") || url.startsWith("#") || url.startsWith("$") || url.startsWith("/")) {
+            if (url.startsWith("@") || url.startsWith("#") || url.startsWith("/")) {
                 didPressUrl(url, currentProgress);
             }
         } else {
@@ -559,7 +535,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         }
     }
 
-    private static final int COLLAPSED_HEIGHT = dp(8 + 20 * 3 + 8);
+    private static final int COLLAPSED_HEIGHT = AndroidUtilities.dp(8 + 20 * 3 + 8);
     private static final int MAX_OPEN_HEIGHT = COLLAPSED_HEIGHT;// + AndroidUtilities.dp(20);
 
     public class SpringInterpolator {
@@ -661,7 +637,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     }
 
     private int fromHeight() {
-        return Math.min(COLLAPSED_HEIGHT + (valueTextView.getVisibility() == View.VISIBLE ? dp(20) : 0), textHeight());
+        return Math.min(COLLAPSED_HEIGHT + (valueTextView.getVisibility() == View.VISIBLE ? AndroidUtilities.dp(20) : 0), textHeight());
     }
     private int updateHeight() {
         int textHeight = textHeight();
@@ -693,7 +669,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     @SuppressLint("DrawAllocation")
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        checkTextLayout(MeasureSpec.getSize(widthMeasureSpec) - dp(18 + 18), false);
+        checkTextLayout(MeasureSpec.getSize(widthMeasureSpec) - AndroidUtilities.dp(23 + 23), false);
         int height = updateHeight();
         super.onMeasure(
             widthMeasureSpec,
@@ -703,8 +679,8 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
     private StaticLayout makeTextLayout(CharSequence string, int width) {
         if (Build.VERSION.SDK_INT >= 24) {
-            return StaticLayout.Builder.obtain(string, 0, string.length(), Theme.profile_aboutTextPaint, Math.max(1, width))
-                    .setBreakStrategy(StaticLayout.BREAK_STRATEGY_SIMPLE)
+            return StaticLayout.Builder.obtain(string, 0, string.length(), Theme.profile_aboutTextPaint, width)
+                    .setBreakStrategy(StaticLayout.BREAK_STRATEGY_HIGH_QUALITY)
                     .setHyphenationFrequency(StaticLayout.HYPHENATION_FREQUENCY_NONE)
                     .setAlignment(LocaleController.isRTL ? StaticLayoutEx.ALIGN_RIGHT() : StaticLayoutEx.ALIGN_LEFT())
                     .build();
@@ -762,7 +738,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             if (shouldExpand && firstThreeLinesLayout != null) {
                 setShowMoreMarginBottom(
                     fromHeight()
-                    - dp(8)
+                    -AndroidUtilities.dp(8)
                     -firstThreeLinesLayout.getLineBottom(firstThreeLinesLayout.getLineCount() - 1)
                     -showMoreTextBackgroundView.getPaddingBottom()
                     -showMoreTextView.getPaddingBottom()
@@ -780,9 +756,9 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     }
 
     private int textHeight() {
-        int height = (textLayout != null ? textLayout.getHeight() : dp(20)) + dp(16);
+        int height = (textLayout != null ? textLayout.getHeight() : AndroidUtilities.dp(20)) + AndroidUtilities.dp(16);
         if (valueTextView.getVisibility() == VISIBLE) {
-            height += dp(23);
+            height += AndroidUtilities.dp(23);
         }
         return height;
     }
@@ -801,44 +777,25 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     private float easeInOutCubic(float x) {
         return x < 0.5 ? 4 * x * x * x : 1 - (float) Math.pow(-2 * x + 2, 3) / 2;
     }
-
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (needDivider && !ExteraConfig.disableDividers) {
+            canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(20), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(20) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+        }
+    }
     @Override
     public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
         super.onInitializeAccessibilityNodeInfo(info);
         if (textLayout != null) {
-            final CharSequence text = buildAccessibilityText();
+            final CharSequence text = stringBuilder;
             final CharSequence valueText = valueTextView.getText();
             info.setClassName("android.widget.TextView");
             if (TextUtils.isEmpty(valueText)) {
                 info.setText(text);
             } else {
-                info.setText(TextUtils.concat(valueText, ": ", text));
+                info.setText(valueText + ": " + text);
             }
         }
-    }
-
-    private CharSequence buildAccessibilityText() {
-        if (accessibilityText != null) return accessibilityText;
-        if (stringBuilder == null) return null;
-        ClickableSpan[] spans = stringBuilder.getSpans(0, stringBuilder.length(), ClickableSpan.class);
-        if (spans == null || spans.length == 0) {
-            return accessibilityText = stringBuilder;
-        }
-        SpannableStringBuilder sb = new SpannableStringBuilder(stringBuilder);
-        for (ClickableSpan span : spans) {
-            int start = sb.getSpanStart(span);
-            int end = sb.getSpanEnd(span);
-            if (start < 0 || end <= start) continue;
-            sb.removeSpan(span);
-            final ClickableSpan original = span;
-            sb.setSpan(new ClickableSpan() {
-                @Override
-                public void onClick(View widget) {
-                    onLinkClick(original, textLayout, 0);
-                }
-            }, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-        return accessibilityText = sb;
     }
 
     public void setMoreButtonDisabled(boolean moreButtonDisabled) {

@@ -3,6 +3,7 @@ package org.telegram.ui;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -12,7 +13,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -24,11 +24,9 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.AvailableReactionCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
@@ -45,6 +43,7 @@ import java.util.List;
 
 public class ReactionsDoubleTapManageActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
+    private LinearLayout contentView;
     private RecyclerListView listView;
     private RecyclerView.Adapter listAdapter;
 
@@ -58,35 +57,20 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
         super();
     }
 
-    private NotificationCenter.ObserversGroup observersGroup;
-
     @Override
     public boolean onFragmentCreate() {
-        if (observersGroup != null) {
-            observersGroup.removeAllObservers();
-            observersGroup = null;
-        }
-
-        observersGroup = getNotificationCenter()
-            .createObserversGroup(this)
-            .add(NotificationCenter.reactionsDidLoad)
-            .add(NotificationCenter.currentUserPremiumStatusChanged);
-
+        getNotificationCenter().addObserver(this, NotificationCenter.reactionsDidLoad);
+        getNotificationCenter().addObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
         return super.onFragmentCreate();
     }
 
     @Override
-    protected boolean useSimpleActionBar() {
-        return true;
-    }
-
-    @Override
     public View createView(Context context) {
-        setHasOwnBackground(true);
-        simpleActionBar.setTitle(LocaleController.getString(R.string.Reactions));
-        simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setTitle(LocaleController.getString("Reactions", R.string.Reactions));
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setAllowOverlayTitle(true);
 
-        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
@@ -95,11 +79,10 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
             }
         });
 
-        final FrameLayout frameLayout = new FrameLayout(context);
+        LinearLayout linaerLayout = new LinearLayout(context);
+        linaerLayout.setOrientation(LinearLayout.VERTICAL);
 
         listView = new RecyclerListView(context);
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
         ((DefaultItemAnimator)listView.getItemAnimator()).setSupportsChangeAnimations(false);
         listView.setLayoutManager(new LinearLayoutManager(context));
         listView.setAdapter(listAdapter = new RecyclerListView.SelectionAdapter() {
@@ -121,7 +104,8 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
                         break;
                     case 2:
                         TextInfoPrivacyCell cell = new TextInfoPrivacyCell(context);
-                        cell.setText(LocaleController.getString(R.string.DoubleTapPreviewRational));
+                        cell.setText(LocaleController.getString("DoubleTapPreviewRational", R.string.DoubleTapPreviewRational));
+                        cell.setBackground(Theme.getThemedDrawableByKey(context, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                         view = cell;
                         break;
                     case 3:
@@ -139,7 +123,7 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
                                 );
                             }
                         };
-                        view.setTag(RecyclerListView.TAG_NOT_SECTION);
+                        view.setBackground(Theme.getThemedDrawableByKey(context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                         break;
                     default:
                     case 1: {
@@ -196,26 +180,29 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
                 showSelectStatusDialog((SetDefaultReactionCell) view);
             }
         });
-        frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        linaerLayout.addView(listView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        fragmentView = contentView = linaerLayout;
 
-        fragmentView = frameLayout;
         updateColors();
         updateRows();
 
-        return frameLayout;
+        return contentView;
     }
 
     private class SetDefaultReactionCell extends FrameLayout {
 
-        private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable imageDrawable;
+        private TextView textView;
+        private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable imageDrawable;
 
         public SetDefaultReactionCell(Context context) {
             super(context);
 
-            TextView textView = new TextView(context);
+            setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+
+            textView = new TextView(context);
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-            ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, ReactionsDoubleTapManageActivity.this.getResourceProvider());
-            textView.setText(LocaleController.getString(R.string.DoubleTapSetting));
+            textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            textView.setText(LocaleController.getString("DoubleTapSetting", R.string.DoubleTapSetting));
             addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, 20, 0, 48, 0));
 
             imageDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(this, AndroidUtilities.dp(24));
@@ -274,7 +261,7 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
     }
 
     private SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow selectAnimatedEmojiDialog;
-    private void showSelectStatusDialog(SetDefaultReactionCell cell) {
+    public void showSelectStatusDialog(SetDefaultReactionCell cell) {
         if (selectAnimatedEmojiDialog != null) {
             return;
         }
@@ -291,12 +278,12 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
                 AndroidUtilities.rectTmp2.set(cell.imageDrawable.getBounds());
                 yoff = -(cell.getHeight() - AndroidUtilities.rectTmp2.centerY()) - AndroidUtilities.dp(16);
                 int popupWidth = (int) Math.min(AndroidUtilities.dp(340 - 16), AndroidUtilities.displaySize.x * .95f);
-                xoff = AndroidUtilities.rectTmp2.centerX() - (AndroidUtilities.displaySize.x - AndroidUtilities.dp(12) - popupWidth);
+                xoff = AndroidUtilities.rectTmp2.centerX() - (AndroidUtilities.displaySize.x - popupWidth);
             }
         }
         SelectAnimatedEmojiDialog popupLayout = new SelectAnimatedEmojiDialog(this, getContext(), false, xoff, SelectAnimatedEmojiDialog.TYPE_SET_DEFAULT_REACTION, null) {
             @Override
-            protected void onEmojiSelected(View emojiView, Long documentId, TLRPC.Document document, TL_stars.TL_starGiftUnique gift, Integer until) {
+            protected void onEmojiSelected(View emojiView, Long documentId, TLRPC.Document document, Integer until) {
                 if (documentId == null) {
                     return;
                 }
@@ -366,10 +353,8 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
-        if (observersGroup != null) {
-            observersGroup.removeAllObservers();
-            observersGroup = null;
-        }
+        getNotificationCenter().removeObserver(this, NotificationCenter.reactionsDidLoad);
+        getNotificationCenter().removeObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
     }
 
     private List<TLRPC.TL_availableReaction> getAvailableReactions() {
@@ -397,6 +382,7 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
 
     @SuppressLint("NotifyDataSetChanged")
     private void updateColors() {
+        contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
         listAdapter.notifyDataSetChanged();
     }
 
@@ -410,16 +396,5 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
             updateRows();
             listAdapter.notifyDataSetChanged();
         }
-    }
-
-    @Override
-    public boolean isSupportEdgeToEdge() {
-        return true;
-    }
-
-    @Nullable
-    @Override
-    protected RecyclerListView getListViewForSimpleGlass() {
-        return listView;
     }
 }

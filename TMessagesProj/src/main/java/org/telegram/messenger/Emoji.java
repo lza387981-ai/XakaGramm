@@ -24,34 +24,29 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.style.DynamicDrawableSpan;
 import android.text.style.ImageSpan;
-import android.util.Log;
-import android.util.SparseIntArray;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.Components.AnimatedEmojiDrawable;
+import com.exteragram.messenger.boost.filter.ZalgoFilter;
+import com.exteragram.messenger.utils.FontUtils;
+
 import org.telegram.ui.Components.AnimatedEmojiSpan;
-import org.telegram.ui.Components.ColoredImageSpan;
 
 import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
-import java.util.Objects;
 
 public class Emoji {
 
-    private final static HashMap<CharSequence, DrawableInfo> rects = new HashMap<>();
+    private static HashMap<CharSequence, DrawableInfo> rects = new HashMap<>();
     public static int drawImgSize;
     public static int bigImgSize;
     private static boolean inited = false;
     public static Paint placeholderPaint;
-    private final static int[] emojiCounts = new int[]{
+    private static int[] emojiCounts = new int[]{
         EmojiData.data[0].length,
         EmojiData.data[1].length,
         EmojiData.data[2].length,
@@ -61,18 +56,18 @@ public class Emoji {
         EmojiData.data[6].length,
         EmojiData.data[7].length
     };
-    private static Bitmap[][] emojiBmp = new Bitmap[8][];
-    private static boolean[][] loadingEmoji = new boolean[8][];
+    private static final Bitmap[][] emojiBmp = new Bitmap[8][];
+    private static final boolean[][] loadingEmoji = new boolean[8][];
 
-    public final static HashMap<String, Integer> emojiUseHistory = new HashMap<>();
-    public final static ArrayList<String> recentEmoji = new ArrayList<>();
-    public final static HashMap<String, String> emojiColor = new HashMap<>();
+    public static HashMap<String, Integer> emojiUseHistory = new HashMap<>();
+    public static ArrayList<String> recentEmoji = new ArrayList<>();
+    public static HashMap<String, String> emojiColor = new HashMap<>();
     private static boolean recentEmojiLoaded;
-    public final static Runnable invalidateUiRunnable = () -> NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.emojiLoaded);
+    public static Runnable invalidateUiRunnable = () -> NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.emojiLoaded);
     public static float emojiDrawingYOffset;
     public static boolean emojiDrawingUseAlpha = true;
 
-    private final static String[] DEFAULT_RECENT = new String[]{
+    private static String[] DEFAULT_RECENT = new String[]{
         "\uD83D\uDE02", "\uD83D\uDE18", "\u2764", "\uD83D\uDE0D", "\uD83D\uDE0A", "\uD83D\uDE01",
         "\uD83D\uDC4D", "\u263A", "\uD83D\uDE14", "\uD83D\uDE04", "\uD83D\uDE2D", "\uD83D\uDC8B",
         "\uD83D\uDE12", "\uD83D\uDE33", "\uD83D\uDE1C", "\uD83D\uDE48", "\uD83D\uDE09", "\uD83D\uDE03",
@@ -92,7 +87,6 @@ public class Emoji {
         }
 
         for (int j = 0; j < EmojiData.data.length; j++) {
-            int position;
             for (int i = 0; i < EmojiData.data[j].length; i++) {
                 rects.put(EmojiData.data[j][i], new DrawableInfo((byte) j, (short) i, i));
             }
@@ -108,8 +102,6 @@ public class Emoji {
         }
     }
 
-    private static int memoryUsage;
-
     private static void loadEmoji(final byte page, final short page2) {
         if (emojiBmp[page][page2] == null) {
             if (loadingEmoji[page][page2]) {
@@ -117,13 +109,7 @@ public class Emoji {
             }
             loadingEmoji[page][page2] = true;
             Utilities.globalQueue.postRunnable(() -> {
-                Bitmap bitmap = null;
-                try {
-                    final EmojiPack emojiPack = EmojiPack.getInstance();
-                    bitmap = emojiPack.getEmoji(page, page2);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
+                final Bitmap bitmap = loadBitmap("emoji/" + String.format(Locale.US, "%d_%d.png", page, page2));
                 if (bitmap != null) {
                     emojiBmp[page][page2] = bitmap;
                     AndroidUtilities.cancelRunOnUIThread(invalidateUiRunnable);
@@ -182,7 +168,10 @@ public class Emoji {
             if (ch >= 0xD83C && ch <= 0xD83E) {
                 if (ch == 0xD83C && a < length - 1) {
                     ch = emoji.charAt(a + 1);
-                    if (ch == 0xDE2F || ch == 0xDC04 || ch == 0xDE1A || ch == 0xDD7F) {
+                    if (ch == 0xDE2F || ch == 0xDC04 || ch == 0xDE1A ||
+                        ch == 0xDD7F || ch == 0xDFF3 || ch == 0xDF2B ||
+                        ch == 0xDC41 || ch == 0xDD75 || ch == 0xDFCC ||
+                        ch == 0xDFCB) {
                         emoji = emoji.substring(0, a + 2) + "\uFE0F" + emoji.substring(a + 2);
                         length++;
                         a += 2;
@@ -194,7 +183,7 @@ public class Emoji {
                 }
             } else if (ch == 0x20E3) {
                 return emoji;
-            } else if (ch >= 0x203C && ch <= 0x3299) {
+            } else if (ch >= 0x0023 && ch <= 0x3299) {
                 if (EmojiData.emojiToFE0FMap.containsKey(ch)) {
                     emoji = emoji.substring(0, a + 1) + "\uFE0F" + emoji.substring(a + 1);
                     length++;
@@ -217,21 +206,12 @@ public class Emoji {
             }
             return null;
         }
-        EmojiDrawable ed = new SimpleEmojiDrawable(info, endsWithRightArrow(code));
+        EmojiDrawable ed = new SimpleEmojiDrawable(info);
         ed.setBounds(0, 0, drawImgSize, drawImgSize);
         return ed;
     }
 
-    public static boolean endsWithRightArrow(CharSequence code) {
-        return code != null && code.length() > 2 &&
-            code.charAt(code.length() - 2) == '‍' &&
-            code.charAt(code.length() - 1) == '➡';
-    }
-
     private static DrawableInfo getDrawableInfo(CharSequence code) {
-        if (endsWithRightArrow(code)) {
-            code = code.subSequence(0, code.length() - 2);
-        }
         DrawableInfo info = rects.get(code);
         if (info == null) {
             CharSequence newCode = EmojiData.emojiAliasMap.get(code);
@@ -281,7 +261,7 @@ public class Emoji {
     }
 
     public static abstract class EmojiDrawable extends Drawable {
-        public boolean fullSize = false;
+        boolean fullSize = false;
         int placeholderColor = 0x10000000;
 
         public boolean isLoaded() {
@@ -294,11 +274,10 @@ public class Emoji {
         private DrawableInfo info;
         private static Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private static Rect rect = new Rect();
-        private boolean invert;
+        private static final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
-        public SimpleEmojiDrawable(DrawableInfo i, boolean invert) {
+        public SimpleEmojiDrawable(DrawableInfo i) {
             info = i;
-            this.invert = invert;
         }
 
         public DrawableInfo getDrawableInfo() {
@@ -317,7 +296,7 @@ public class Emoji {
 
         @Override
         public void draw(Canvas canvas) {
-            if (!isLoaded()) {
+            if (!SharedConfig.useSystemEmoji && !isLoaded()) {
                 loadEmoji(info.page, info.page2);
                 placeholderPaint.setColor(placeholderColor);
                 Rect bounds = getBounds();
@@ -332,15 +311,16 @@ public class Emoji {
                 b = getBounds();
             }
 
+            if (SharedConfig.useSystemEmoji) {
+                String emoji = fixEmoji(EmojiData.data[info.page][info.emojiIndex]);
+                textPaint.setTextSize(b.height() * 0.8f);
+                textPaint.setTypeface(FontUtils.getSystemEmojiTypeface());
+                canvas.drawText(emoji,  0, emoji.length(), b.left, b.bottom - b.height() * 0.225f, textPaint);
+                return;
+            }
+
             if (!canvas.quickReject(b.left, b.top, b.right, b.bottom, Canvas.EdgeType.AA)) {
-                if (invert) {
-                    canvas.save();
-                    canvas.scale(-1, 1, b.centerX(), b.centerY());
-                }
                 canvas.drawBitmap(emojiBmp[info.page][info.page2], null, b, paint);
-                if (invert) {
-                    canvas.restore();
-                }
             }
         }
 
@@ -486,12 +466,7 @@ public class Emoji {
                     } else if (emojiCode.length() >= 2 && emojiCode.charAt(0) == 0xD83C && emojiCode.charAt(1) == 0xDFF4 && next == 0xDB40) {
                         i++;
                         while (true) {
-                            if (i < cs.length()) {
-                                emojiCode.append(cs.charAt(i));
-                            }
-                            if (i + 1 < cs.length()) {
-                                emojiCode.append(cs.charAt(i + 1));
-                            }
+                            emojiCode.append(cs.charAt(i)).append(cs.charAt(i + 1));
                             startLength += 2;
                             i += 2;
                             if (i >= cs.length() || cs.charAt(i) != 0xDB40) {
@@ -571,112 +546,29 @@ public class Emoji {
     }
 
     public static CharSequence replaceEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, boolean createNew) {
-        return replaceEmoji(cs, fontMetrics, createNew, null);
+        return replaceEmoji(cs, fontMetrics, AndroidUtilities.dp(16), createNew, null);
     }
 
-    public static CharSequence replaceEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, boolean createNew, float scale) {
-        return replaceEmoji(cs, fontMetrics, createNew, null, DynamicDrawableSpan.ALIGN_BOTTOM, scale, 0);
+    public static CharSequence replaceEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, int size, boolean createNew) {
+        return replaceEmoji(cs, fontMetrics, size, createNew, null);
     }
 
-    public static CharSequence replaceEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, boolean createNew, int[] emojiOnly) {
+    public static CharSequence replaceEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, int size, boolean createNew, int[] emojiOnly) {
         return replaceEmoji(cs, fontMetrics, createNew, emojiOnly, DynamicDrawableSpan.ALIGN_BOTTOM);
     }
 
     public static CharSequence replaceEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, boolean createNew, int[] emojiOnly, int alignment) {
-        return replaceEmoji(cs, fontMetrics, createNew, emojiOnly, alignment, 1.0f, 0);
-    }
-
-    public static CharSequence replaceEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, boolean createNew, int[] emojiOnly, int alignment, float scale, int minusLimit) {
-        if (SharedConfig.useSystemEmoji || cs == null || cs.length() == 0) {
+        cs = ZalgoFilter.filterMessage(cs);
+        if (cs == null || cs.length() == 0) {
             return cs;
         }
         Spannable s;
         if (!createNew && cs instanceof Spannable) {
             s = (Spannable) cs;
         } else {
-            s = Spannable.Factory.getInstance().newSpannable(cs);
-        }
-        ArrayList<EmojiSpanRange> emojis = parseEmojis(s, emojiOnly);
-        if (emojis.isEmpty()) {
-            return cs;
-        }
-
-        AnimatedEmojiSpan[] animatedEmojiSpans = s.getSpans(0, s.length(), AnimatedEmojiSpan.class);
-        ColoredImageSpan[] imageSpans = s.getSpans(0, s.length(), ColoredImageSpan.class);
-        EmojiSpan span;
-        Drawable drawable;
-        int limitCount = (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH ? 100 : 50) - minusLimit;
-        for (int i = 0; i < emojis.size(); ++i) {
-            try {
-                EmojiSpanRange emojiRange = emojis.get(i);
-                if (animatedEmojiSpans != null && animatedEmojiSpans.length > 0) {
-                    boolean hasAnimated = false;
-                    for (int j = 0; j < animatedEmojiSpans.length; ++j) {
-                        AnimatedEmojiSpan animatedSpan = animatedEmojiSpans[j];
-                        if (animatedSpan != null && s.getSpanStart(animatedSpan) == emojiRange.start && s.getSpanEnd(animatedSpan) == emojiRange.end) {
-                            hasAnimated = true;
-                            break;
-                        }
-                    }
-                    if (hasAnimated) {
-                        continue;
-                    }
-                }
-                if (imageSpans != null && imageSpans.length > 0) {
-                    boolean hasImage = false;
-                    for (int j = 0; j < imageSpans.length; ++j) {
-                        ColoredImageSpan imageSpan = imageSpans[j];
-                        if (imageSpan != null && s.getSpanStart(imageSpan) == emojiRange.start && s.getSpanEnd(imageSpan) == emojiRange.end) {
-                            hasImage = true;
-                            break;
-                        }
-                    }
-                    if (hasImage) {
-                        continue;
-                    }
-                }
-                drawable = Emoji.getEmojiDrawable(emojiRange.code);
-                if (drawable != null) {
-                    span = new EmojiSpan(drawable, alignment, fontMetrics);
-                    span.emoji = emojiRange.code == null ? null : emojiRange.code.toString();
-                    span.scale = scale;
-                    s.setSpan(span, emojiRange.start, emojiRange.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                }
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-            if ((Build.VERSION.SDK_INT < 23 || Build.VERSION.SDK_INT >= 29)/* && !BuildVars.DEBUG_PRIVATE_VERSION*/ && (i + 1) >= limitCount) {
-                break;
-            }
-        }
-        return s;
-    }
-
-    public static CharSequence replaceWithRestrictedEmoji(CharSequence cs, TextView textView, Runnable update) {
-        return replaceWithRestrictedEmoji(cs, textView.getPaint().getFontMetricsInt(), update);
-    }
-
-    public static CharSequence replaceWithRestrictedEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, Runnable update) {
-        return replaceWithRestrictedEmoji(cs, fontMetrics, AnimatedEmojiDrawable.CACHE_TYPE_STANDARD_EMOJI, update);
-    }
-
-    public static CharSequence replaceWithRestrictedEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, int cacheType, Runnable update) {
-        if (SharedConfig.useSystemEmoji || cs == null || cs.length() == 0) {
-            return cs;
-        }
-
-        final int currentAccount = UserConfig.selectedAccount;
-        TLRPC.InputStickerSet inputStickerSet = new TLRPC.TL_inputStickerSetShortName();
-        inputStickerSet.short_name = "RestrictedEmoji";
-        TLRPC.TL_messages_stickerSet set = MediaDataController.getInstance(currentAccount).getStickerSet(inputStickerSet, 0, false, true, update == null ? null : s -> update.run());
-
-        Spannable s;
-        if (cs instanceof Spannable) {
-            s = (Spannable) cs;
-        } else {
             s = Spannable.Factory.getInstance().newSpannable(cs.toString());
         }
-        ArrayList<EmojiSpanRange> emojis = parseEmojis(s, null);
+        ArrayList<EmojiSpanRange> emojis = parseEmojis(s, emojiOnly);
         if (emojis.isEmpty()) {
             return cs;
         }
@@ -690,8 +582,7 @@ public class Emoji {
                 EmojiSpanRange emojiRange = emojis.get(i);
                 if (animatedEmojiSpans != null) {
                     boolean hasAnimated = false;
-                    for (int j = 0; j < animatedEmojiSpans.length; ++j) {
-                        AnimatedEmojiSpan animatedSpan = animatedEmojiSpans[j];
+                    for (AnimatedEmojiSpan animatedSpan : animatedEmojiSpans) {
                         if (animatedSpan != null && s.getSpanStart(animatedSpan) == emojiRange.start && s.getSpanEnd(animatedSpan) == emojiRange.end) {
                             hasAnimated = true;
                             break;
@@ -701,24 +592,12 @@ public class Emoji {
                         continue;
                     }
                 }
-                TLRPC.Document document = null;
-                if (set != null) {
-                    for (TLRPC.Document d : set.documents) {
-                        if (MessageObject.findAnimatedEmojiEmoticon(d, null).contains(emojiRange.code)) {
-                            document = d;
-                            break;
-                        }
-                    }
+                drawable = Emoji.getEmojiDrawable(emojiRange.code);
+                if (drawable != null) {
+                    span = new EmojiSpan(drawable, alignment, fontMetrics);
+                    span.emoji = emojiRange.code == null ? null : emojiRange.code.toString();
+                    s.setSpan(span, emojiRange.start, emojiRange.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
-                AnimatedEmojiSpan animatedSpan;
-                if (document != null) {
-                    animatedSpan = new AnimatedEmojiSpan(document, fontMetrics);
-                } else {
-                    animatedSpan = new AnimatedEmojiSpan(0, fontMetrics);
-                }
-                animatedSpan.emoji = (emojiRange.code).toString();
-                animatedSpan.cacheType = cacheType;
-                s.setSpan(animatedSpan, emojiRange.start, emojiRange.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } catch (Exception e) {
                 FileLog.e(e);
             }
@@ -731,11 +610,8 @@ public class Emoji {
 
     public static class EmojiSpan extends ImageSpan {
         public Paint.FontMetricsInt fontMetrics;
-        public float scale = 1f;
         public int size = AndroidUtilities.dp(20);
         public String emoji;
-        private boolean preserveFontMetrics;
-        private int minimumLineHeight;
 
         public EmojiSpan(Drawable d, int verticalAlignment, Paint.FontMetricsInt original) {
             super(d, verticalAlignment);
@@ -763,29 +639,12 @@ public class Emoji {
             }
         }
 
-        public EmojiSpan setPreserveFontMetrics(boolean preserveFontMetrics) {
-            this.preserveFontMetrics = preserveFontMetrics;
-            return this;
-        }
-
-        public EmojiSpan setMinimumLineHeight(int minimumLineHeight) {
-            this.minimumLineHeight = minimumLineHeight;
-            return this;
-        }
-
         @Override
         public int getSize(Paint paint, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
-            final boolean preserveMetrics = preserveFontMetrics && fm != null;
-            final int originalTop = preserveMetrics ? fm.top : 0;
-            final int originalAscent = preserveMetrics ? fm.ascent : 0;
-            final int originalDescent = preserveMetrics ? fm.descent : 0;
-            final int originalBottom = preserveMetrics ? fm.bottom : 0;
-            final int originalLeading = preserveMetrics ? fm.leading : 0;
             if (fm == null) {
                 fm = new Paint.FontMetricsInt();
             }
 
-            int scaledSize = (int) (scale * size);
             if (fontMetrics == null) {
                 int sz = super.getSize(paint, text, start, end, fm);
 
@@ -797,50 +656,18 @@ public class Emoji {
                 fm.leading = 0;
                 fm.descent = w - offset;
 
-                if (preserveMetrics) {
-                    fm.top = originalTop;
-                    fm.ascent = originalAscent;
-                    fm.descent = originalDescent;
-                    fm.bottom = originalBottom;
-                    fm.leading = originalLeading;
-                    expandFontMetrics(fm, minimumLineHeight);
-                }
                 return sz;
             } else {
-                if (fm != null) {
-                    fm.ascent = fontMetrics.ascent;
-                    fm.descent = fontMetrics.descent;
+                fm.ascent = fontMetrics.ascent;
+                fm.descent = fontMetrics.descent;
 
-                    fm.top = fontMetrics.top;
-                    fm.bottom = fontMetrics.bottom;
-                }
+                fm.top = fontMetrics.top;
+                fm.bottom = fontMetrics.bottom;
                 if (getDrawable() != null) {
-                    getDrawable().setBounds(0, 0, scaledSize, scaledSize);
+                    getDrawable().setBounds(0, 0, size, size);
                 }
-                if (preserveMetrics) {
-                    fm.top = originalTop;
-                    fm.ascent = originalAscent;
-                    fm.descent = originalDescent;
-                    fm.bottom = originalBottom;
-                    fm.leading = originalLeading;
-                    expandFontMetrics(fm, minimumLineHeight);
-                }
-                return scaledSize;
+                return size;
             }
-        }
-
-        private static void expandFontMetrics(Paint.FontMetricsInt fm, int minimumHeight) {
-            final int currentHeight = fm.descent - fm.ascent;
-            if (minimumHeight <= currentHeight) {
-                return;
-            }
-            final int extra = minimumHeight - currentHeight;
-            final int above = (extra + 1) / 2;
-            final int below = extra - above;
-            fm.ascent -= above;
-            fm.descent += below;
-            fm.top = Math.min(fm.top, fm.ascent);
-            fm.bottom = Math.max(fm.bottom, fm.descent);
         }
 
         public boolean drawn;
@@ -848,7 +675,7 @@ public class Emoji {
 
         @Override
         public void draw(Canvas canvas, CharSequence text, int start, int end, float x, int top, int y, int bottom, Paint paint) {
-            lastDrawX = x + scale * size / 2f;
+            lastDrawX = x + size / 2f;
             lastDrawY = top + (bottom - top) / 2f;
             drawn = true;
 
@@ -858,11 +685,10 @@ public class Emoji {
                 getDrawable().setAlpha(paint.getAlpha());
             }
             boolean needRestore = false;
-            float ty = emojiDrawingYOffset - (size - scale * size) / 2;
-            if (ty != 0) {
+            if (emojiDrawingYOffset != 0) {
                 needRestore = true;
                 canvas.save();
-                canvas.translate(0, ty);
+                canvas.translate(0, emojiDrawingYOffset);
             }
             super.draw(canvas, text, start, end, x, top, y, bottom, paint);
             if (needRestore) {
@@ -879,14 +705,6 @@ public class Emoji {
                 ((EmojiDrawable) getDrawable()).placeholderColor = 0x10ffffff & ds.getColor();
             }
             super.updateDrawState(ds);
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;
-            if (o == null || getClass() != o.getClass()) return false;
-            EmojiSpan emojiSpan = (EmojiSpan) o;
-            return Float.compare(scale, emojiSpan.scale) == 0 && size == emojiSpan.size && Objects.equals(emoji, emojiSpan.emoji);
         }
     }
 
@@ -948,12 +766,12 @@ public class Emoji {
             stringBuilder.append("=");
             stringBuilder.append(entry.getValue());
         }
-        preferences.edit().putString("emojis2", stringBuilder.toString()).commit();
+        preferences.edit().putString("emojis2", stringBuilder.toString()).apply();
     }
 
     public static void clearRecentEmoji() {
         SharedPreferences preferences = MessagesController.getGlobalEmojiSettings();
-        preferences.edit().putBoolean("filled_default", true).commit();
+        preferences.edit().putBoolean("filled_default", true).apply();
         emojiUseHistory.clear();
         recentEmoji.clear();
         saveRecentEmoji();
@@ -990,7 +808,7 @@ public class Emoji {
                         }
                     }
                 }
-                preferences.edit().remove("emojis").commit();
+                preferences.edit().remove("emojis").apply();
                 saveRecentEmoji();
             } else {
                 str = preferences.getString("emojis2", "");
@@ -1007,7 +825,7 @@ public class Emoji {
                     for (int i = 0; i < DEFAULT_RECENT.length; i++) {
                         emojiUseHistory.put(DEFAULT_RECENT[i], DEFAULT_RECENT.length - i);
                     }
-                    preferences.edit().putBoolean("filled_default", true).commit();
+                    preferences.edit().putBoolean("filled_default", true).apply();
                     saveRecentEmoji();
                 }
             }
@@ -1020,8 +838,7 @@ public class Emoji {
             str = preferences.getString("color", "");
             if (str != null && str.length() > 0) {
                 String[] args = str.split(",");
-                for (int a = 0; a < args.length; a++) {
-                    String arg = args[a];
+                for (String arg : args) {
                     String[] args2 = arg.split("=");
                     emojiColor.put(args2[0], args2[1]);
                 }
@@ -1042,6 +859,6 @@ public class Emoji {
             stringBuilder.append("=");
             stringBuilder.append(entry.getValue());
         }
-        preferences.edit().putString("color", stringBuilder.toString()).commit();
+        preferences.edit().putString("color", stringBuilder.toString()).apply();
     }
 }

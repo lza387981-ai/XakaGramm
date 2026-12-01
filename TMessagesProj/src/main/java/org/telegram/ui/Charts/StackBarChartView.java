@@ -8,7 +8,6 @@ import android.graphics.Paint;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.SegmentTree;
-import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Charts.data.ChartData;
 import org.telegram.ui.Charts.data.StackBarChartData;
 import org.telegram.ui.Charts.view_data.LineViewData;
@@ -16,21 +15,17 @@ import org.telegram.ui.Charts.view_data.StackBarViewData;
 
 public class StackBarChartView extends BaseChartView<StackBarChartData, StackBarViewData> {
 
-    private long[] yMaxPoints;
+    private int[] yMaxPoints;
 
     public StackBarChartView(Context context) {
-        this(context, null);
-    }
-
-    public StackBarChartView(Context context, Theme.ResourcesProvider resourcesProvider) {
-        super(context, resourcesProvider);
+        super(context);
         superDraw = true;
         useAlphaSignature = true;
     }
 
     @Override
     public StackBarViewData createLineViewData(ChartData.Line line) {
-        return new StackBarViewData(line, resourcesProvider);
+        return new StackBarViewData(line);
     }
 
     @Override
@@ -91,7 +86,7 @@ public class StackBarChartView extends BaseChartView<StackBarChartData, StackBar
                 if (!line.enabled && line.alpha == 0) continue;
 
 
-                final long[] y = line.line.y;
+                int[] y = line.line.y;
 
 
                 float xPoint = p / 2 + chartData.xPercentage[i] * (fullWidth - p) - offset;
@@ -134,7 +129,7 @@ public class StackBarChartView extends BaseChartView<StackBarChartData, StackBar
                 if (!line.enabled && line.alpha == 0) continue;
 
 
-                final long[] y = line.line.y;
+                int[] y = line.line.y;
 
 
                 float xPoint = p / 2 + chartData.xPercentage[selectedIndex] * (fullWidth - p) - offset;
@@ -206,7 +201,7 @@ public class StackBarChartView extends BaseChartView<StackBarChartData, StackBar
             int step = Math.max(1, Math.round(n / 200f));
 
             if (yMaxPoints == null || yMaxPoints.length < nl) {
-                yMaxPoints = new long[nl];
+                yMaxPoints = new int[nl];
             }
 
             for (int i = 0; i < n; i++) {
@@ -216,7 +211,7 @@ public class StackBarChartView extends BaseChartView<StackBarChartData, StackBar
                 for (int k = 0; k < nl; k++) {
                     LineViewData line = lines.get(k);
                     if (!line.enabled && line.alpha == 0) continue;
-                    final long y = line.line.y[i];
+                    int y = line.line.y[i];
                     if (y > yMaxPoints[k]) yMaxPoints[k] = y;
                 }
 
@@ -263,7 +258,7 @@ public class StackBarChartView extends BaseChartView<StackBarChartData, StackBar
         int n = chartData.lines.get(0).y.length;
         int k = chartData.lines.size();
 
-        chartData.ySum = new long[n];
+        chartData.ySum = new int[n];
         for (int i = 0; i < n; i++) {
             chartData.ySum[i] = 0;
             for (int j = 0; j < k; j++) {
@@ -280,19 +275,19 @@ public class StackBarChartView extends BaseChartView<StackBarChartData, StackBar
 
     }
 
-    public long findMaxValue(int startXIndex, int endXIndex) {
+    public int findMaxValue(int startXIndex, int endXIndex) {
         return chartData.findMax(startXIndex, endXIndex);
     }
 
 
     protected void updatePickerMinMaxHeight() {
         if (!ANIMATE_PICKER_SIZES) return;
-        long max = 0;
+        int max = 0;
 
         int n = chartData.x.length;
         int nl = lines.size();
         for (int i = 0; i < n; i++) {
-            long h = 0;
+            int h = 0;
             for (int k = 0; k < nl; k++) {
                 StackBarViewData l = lines.get(k);
                 if (l.enabled) h += l.line.y[i];
@@ -326,7 +321,7 @@ public class StackBarChartView extends BaseChartView<StackBarChartData, StackBar
         int n = chartData.x.length;
         int nl = lines.size();
         for (int i = 0; i < n; i++) {
-            long h = 0;
+            int h = 0;
             for (int k = 0; k < nl; k++) {
                 StackBarViewData l = lines.get(k);
                 if (l.enabled) h += l.line.y[i];

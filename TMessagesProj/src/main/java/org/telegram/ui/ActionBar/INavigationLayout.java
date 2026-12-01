@@ -14,7 +14,10 @@ import android.widget.FrameLayout;
 
 import androidx.core.util.Supplier;
 
+import com.exteragram.messenger.ExteraConfig;
+
 import org.telegram.ui.Components.BackButtonMenu;
+import org.telegram.ui.LNavigation.LNavigation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,10 +26,6 @@ public interface INavigationLayout {
     int REBUILD_FLAG_REBUILD_LAST = 1, REBUILD_FLAG_REBUILD_ONLY_LAST = 2;
 
     int FORCE_NOT_ATTACH_VIEW = -2;
-    int FORCE_ATTACH_VIEW_AS_FIRST = -3;
-
-    boolean isLayersLayout();
-    boolean isRightLayout();
 
     boolean presentFragment(NavigationParams params);
     boolean checkTransitionAnimation();
@@ -44,7 +43,6 @@ public interface INavigationLayout {
     void setFragmentStackChangedListener(Runnable onFragmentStackChanged);
     boolean isTransitionAnimationInProgress();
     void resumeDelayedFragmentAnimation();
-    boolean allowSwipe();
 
     boolean isInPassivePreviewMode();
     void setInBubbleMode(boolean bubbleMode);
@@ -76,19 +74,19 @@ public interface INavigationLayout {
     void startActivityForResult(Intent intent, int requestCode);
 
     // TODO: Migrate them to be out of navigation layout
-    MessageDrawable getMessageDrawableOutStart();
-    MessageDrawable getMessageDrawableOutMediaStart();
+    Theme.MessageDrawable getMessageDrawableOutStart();
+    Theme.MessageDrawable getMessageDrawableOutMediaStart();
 
     // TODO: Make something like FieldsContainer and put them there?
     List<BackButtonMenu.PulledDialog> getPulledDialogs();
     void setPulledDialogs(List<BackButtonMenu.PulledDialog> pulledDialogs);
 
-    static INavigationLayout newLayout(Context context, boolean main) {
-        return new ActionBarLayout(context, main);
+    static INavigationLayout newLayout(Context context) {
+        return ExteraConfig.useLNavigation ? new LNavigation(context) : new ActionBarLayout(context);
     }
 
-    static INavigationLayout newLayout(Context context, boolean main, Supplier<BottomSheet> supplier) {
-        return new ActionBarLayout(context, main) {
+    static INavigationLayout newLayout(Context context, Supplier<BottomSheet> supplier) {
+        return new ActionBarLayout(context) {
             @Override
             public BottomSheet getBottomSheet() {
                 return supplier.get();
@@ -145,7 +143,7 @@ public interface INavigationLayout {
     default void rebuildAllFragmentViews(boolean last, boolean showLastAfter) {}
 
     default void drawHeaderShadow(Canvas canvas, int y) {
-        drawHeaderShadow(canvas, 0xFF, y);
+        drawHeaderShadow(canvas, Theme.dividerPaint.getAlpha(), y);
     }
 
     default BaseFragment getBackgroundFragment() {
@@ -156,35 +154,20 @@ public interface INavigationLayout {
         return getFragmentStack().isEmpty() ? null : getFragmentStack().get(getFragmentStack().size() - 1);
     }
 
-    default BaseFragment getSafeLastFragment() {
-        if (getFragmentStack().isEmpty()) return null;
-        for (int i = getFragmentStack().size() - 1; i >= 0; --i) {
-            BaseFragment fragment = getFragmentStack().get(i);
-            if (fragment == null || fragment.getContext() == null || fragment.isFinishing() || fragment.isRemovingFromStack())
-                continue;
-            return fragment;
-        }
-        return null;
-    }
-
-    default <T extends BaseFragment> T findFragment(Class<T> clazz) {
-        if (getFragmentStack().isEmpty()) return null;
-        for (int i = getFragmentStack().size() - 1; i >= 0; --i) {
-            BaseFragment fragment = getFragmentStack().get(i);
-            if (fragment == null || fragment.isFinishing() || fragment.isRemovingFromStack())
-                continue;
-            if (clazz.isInstance(fragment))
-                return (T) fragment;
-        }
-        return null;
-    }
-
     default void animateThemedValues(Theme.ThemeInfo theme, int accentId, boolean nightTheme, boolean instant) {
         animateThemedValues(new ThemeAnimationSettings(theme, accentId, nightTheme, instant), null);
     }
 
     default void animateThemedValues(Theme.ThemeInfo theme, int accentId, boolean nightTheme, boolean instant, Runnable onDone) {
         animateThemedValues(new ThemeAnimationSettings(theme, accentId, nightTheme, instant), onDone);
+    }
+
+    /**
+     * @deprecated Deprecated in favor of {@link INavigationLayout#bringToFront(int)}
+     */
+    @Deprecated
+    default void showFragment(int i) {
+        bringToFront(i);
     }
 
     default void bringToFront(int i) {
@@ -297,21 +280,14 @@ public interface INavigationLayout {
         return null;
     }
 
-    void setIsSheet(boolean isSheet);
-
-    boolean isSheet();
-
-    void updateTitleOverlay();
-
-    void setWindow(Window window);
-
     interface INavigationLayoutDelegate {
+        @SuppressWarnings("deprecation")
         default boolean needPresentFragment(INavigationLayout layout, NavigationParams params) {
             return needPresentFragment(params.fragment, params.removeLast, params.noAnimation, layout);
         }
 
         /**
-         * @deprecated You should override {@link INavigationLayoutDelegate#needPresentFragment(INavigationLayout, NavigationParams)} for more fields
+         * You should override {@link INavigationLayoutDelegate#needPresentFragment(INavigationLayout, NavigationParams)} for more fields
          */
         default boolean needPresentFragment(BaseFragment fragment, boolean removeLast, boolean forceWithoutAnimation, INavigationLayout layout) {
             return true;
@@ -342,18 +318,12 @@ public interface INavigationLayout {
         public boolean preview;
         public ActionBarPopupWindow.ActionBarPopupWindowLayout menuView;
         public boolean needDelayWithoutAnimation;
-        public boolean forceRightLayout;
 
         public boolean isFromDelay;
         public boolean delayDone;
 
         public NavigationParams(BaseFragment fragment) {
             this.fragment = fragment;
-        }
-
-        public NavigationParams forceRightLayout() {
-            forceRightLayout = true;
-            return this;
         }
 
         public NavigationParams setRemoveLast(boolean removeLast) {
@@ -394,7 +364,6 @@ public interface INavigationLayout {
         public final boolean instant;
         public boolean onlyTopFragment;
         public boolean applyTheme = true;
-        public boolean applyTrulyTheme = true;
         public Runnable afterStartDescriptionsAddedRunnable;
         public Runnable beforeAnimationRunnable;
         public Runnable afterAnimationRunnable;
@@ -427,11 +396,12 @@ public interface INavigationLayout {
 
         @Override
         public int getColor(int key) {
-            int index = colors.indexOfKey(key);
-            if (index >= 0) {
-                return colors.valueAt(index);
-            }
-            return Theme.getColor(key);
+            return colors.get(key);
+        }
+
+        @Override
+        public boolean contains(int key) {
+            return colors.indexOfKey(key) >= 0;
         }
 
         @Override
@@ -447,15 +417,6 @@ public interface INavigationLayout {
         }
     }
 
-    void setNavigationBarColor(int color);
-
-    default int getBottomTabsHeight(boolean animated) {
-        return 0;
-    }
-
-    default BottomSheetTabs getBottomSheetTabs() {
-        return null;
-    }
     enum BackButtonState {
         BACK,
         MENU

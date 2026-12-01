@@ -8,16 +8,18 @@
 
 package org.telegram.ui;
 
-import static org.telegram.messenger.AndroidUtilities.dp;
-
-import android.graphics.PorterDuff;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
+import android.animation.ObjectAnimator;
+import android.animation.StateListAnimator;
 import android.animation.ValueAnimator;
+import android.annotation.SuppressLint;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Outline;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.Editable;
 import android.text.InputType;
@@ -32,6 +34,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -41,15 +44,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.IntDef;
-import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.biometric.BiometricManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
@@ -64,7 +63,6 @@ import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.TextCheckCell;
@@ -75,7 +73,6 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.CustomPhoneKeyboardView;
 import org.telegram.ui.Components.Easings;
 import org.telegram.ui.Components.EditTextBoldCursor;
-import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.NumberPicker;
 import org.telegram.ui.Components.OutlineTextContainerView;
@@ -85,28 +82,26 @@ import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.TextViewSwitcher;
 import org.telegram.ui.Components.TransformableLoginButtonView;
 import org.telegram.ui.Components.VerticalPositionAutoAnimator;
-import org.telegram.ui.Wallet.GramWallet;
-import org.telegram.ui.Wallet.GramWalletStorage;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.utils.CanvasUtils;
+import com.exteragram.messenger.utils.SystemUtils;
 
 public class PasscodeActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
     public final static int TYPE_MANAGE_CODE_SETTINGS = 0,
             TYPE_SETUP_CODE = 1,
-            TYPE_ENTER_CODE_TO_MANAGE_SETTINGS = 2,
-            TYPE_ENTER_CODE_TO_GRAM_WALLET = 3;
+            TYPE_ENTER_CODE_TO_MANAGE_SETTINGS = 2;
 
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             TYPE_MANAGE_CODE_SETTINGS,
             TYPE_SETUP_CODE,
-            TYPE_ENTER_CODE_TO_MANAGE_SETTINGS,
-            TYPE_ENTER_CODE_TO_GRAM_WALLET
+            TYPE_ENTER_CODE_TO_MANAGE_SETTINGS
     })
     public @interface PasscodeActivityType {}
 
@@ -127,7 +122,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
     private CustomPhoneKeyboardView keyboardView;
 
-    private FragmentFloatingButton floatingButton;
+    private FrameLayout floatingButtonContainer;
+    private VerticalPositionAutoAnimator floatingAutoAnimator;
+    private TransformableLoginButtonView floatingButtonIcon;
+    private Animator floatingButtonAnimator;
 
     @PasscodeActivityType
     private int type;
@@ -139,24 +137,15 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     private int utyanRow;
     private int hintRow;
 
-    @Keep
     private int changePasscodeRow;
-    @Keep
     private int fingerprintRow;
-    @Keep
     private int autoLockRow;
     private int autoLockDetailRow;
-
-    private int walletHeaderRow;
-    private int walletPasscodeRow;
-    private int walletFingerprintRow;
-    private int walletInfoRow;
 
     private int captureHeaderRow;
     private int captureRow;
     private int captureDetailRow;
 
-    @Keep
     private int disablePasscodeRow;
 
     private int rowCount;
@@ -164,7 +153,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     private ActionBarMenuItem otherItem;
 
     private boolean postedHidePasscodesDoNotMatch;
-    private final Runnable hidePasscodesDoNotMatch = () -> {
+    private Runnable hidePasscodesDoNotMatch = () -> {
         postedHidePasscodesDoNotMatch = false;
         AndroidUtilities.updateViewVisibilityAnimated(passcodesDoNotMatchTextView, false);
     };
@@ -181,7 +170,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         super.onFragmentCreate();
         updateRows();
         if (type == TYPE_MANAGE_CODE_SETTINGS) {
-            NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.didSetPasscode);
+            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetPasscode);
         }
         return true;
     }
@@ -196,29 +185,17 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     }
 
     @Override
-    protected boolean useSimpleActionBar() {
-        // the settings list is a simple glass screen, the code entry screens keep the regular header
-        return type == TYPE_MANAGE_CODE_SETTINGS;
-    }
-
-    @Override
     public View createView(Context context) {
-        final ActionBar.ActionBarMenuOnItemClick onItemClick = new ActionBar.ActionBarMenuOnItemClick() {
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setAllowOverlayTitle(false);
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
                     finishFragment();
                 }
             }
-        };
-        if (simpleActionBar != null) {
-            simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
-            simpleActionBar.setActionBarMenuOnItemClick(onItemClick);
-        } else {
-            actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-            actionBar.setAllowOverlayTitle(false);
-            actionBar.setActionBarMenuOnItemClick(onItemClick);
-        }
+        });
 
         View fragmentContentView;
         FrameLayout frameLayout = new FrameLayout(context);
@@ -234,23 +211,19 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             @Override
             protected void onLayout(boolean changed, int l, int t, int r, int b) {
                 int frameBottom;
-                if (keyboardView.getVisibility() != View.GONE && measureKeyboardHeight() >= dp(20)) {
+                if (keyboardView.getVisibility() != View.GONE && measureKeyboardHeight() >= AndroidUtilities.dp(20)) {
                     if (isCustomKeyboardVisible()) {
-                        fragmentContentView.layout(0, 0, getMeasuredWidth(), frameBottom = getMeasuredHeight() - dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP) + measureKeyboardHeight());
+                        fragmentContentView.layout(0, 0, getMeasuredWidth(), frameBottom = getMeasuredHeight() - AndroidUtilities.dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP) + measureKeyboardHeight());
                     } else {
                         fragmentContentView.layout(0, 0, getMeasuredWidth(), frameBottom = getMeasuredHeight());
                     }
                 } else if (keyboardView.getVisibility() != View.GONE) {
-                    fragmentContentView.layout(0, 0, getMeasuredWidth(), frameBottom = getMeasuredHeight() - dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP));
+                    fragmentContentView.layout(0, 0, getMeasuredWidth(), frameBottom = getMeasuredHeight() - AndroidUtilities.dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP));
                 } else {
                     fragmentContentView.layout(0, 0, getMeasuredWidth(), frameBottom = getMeasuredHeight());
                 }
 
-                final View header = simpleActionBar != null ? simpleActionBar : actionBar;
-                if (header != null && header.getParent() == this) {
-                    header.layout(0, 0, header.getMeasuredWidth(), header.getMeasuredHeight());
-                }
-                keyboardView.layout(0, frameBottom, getMeasuredWidth(), frameBottom + dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP));
+                keyboardView.layout(0, frameBottom, getMeasuredWidth(), frameBottom + AndroidUtilities.dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP));
                 notifyHeightChanged();
             }
 
@@ -260,19 +233,15 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 setMeasuredDimension(width, height);
 
                 int frameHeight = height;
-                if (keyboardView.getVisibility() != View.GONE && measureKeyboardHeight() < dp(20)) {
-                    frameHeight -= dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP);
+                if (keyboardView.getVisibility() != View.GONE && measureKeyboardHeight() < AndroidUtilities.dp(20)) {
+                    frameHeight -= AndroidUtilities.dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP);
                 }
                 fragmentContentView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(frameHeight, MeasureSpec.EXACTLY));
-                keyboardView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP), MeasureSpec.EXACTLY));
-                final View header = simpleActionBar != null ? simpleActionBar : actionBar;
-                if (header != null && header.getParent() == this) {
-                    header.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
-                }
+                keyboardView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP), MeasureSpec.EXACTLY));
             }
         };
         contentView.setDelegate((keyboardHeight, isWidthGreater) -> {
-            if (keyboardHeight >= dp(20) && onShowKeyboardCallback != null) {
+            if (keyboardHeight >= AndroidUtilities.dp(20) && onShowKeyboardCallback != null) {
                 onShowKeyboardCallback.run();
                 onShowKeyboardCallback = null;
             }
@@ -286,12 +255,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
         switch (type) {
             case TYPE_MANAGE_CODE_SETTINGS: {
-                setHasOwnBackground(true);
-                simpleActionBar.setTitle(LocaleController.getString(R.string.Passcode));
+                actionBar.setTitle(LocaleController.getString("Passcode", R.string.Passcode));
                 frameLayout.setTag(Theme.key_windowBackgroundGray);
+                frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
                 listView = new RecyclerListView(context);
-                listView.setSections();
-                listView.setSectionsDrawBackground(true);
                 listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false) {
                     @Override
                     public boolean supportsPredictiveItemAnimations() {
@@ -322,7 +289,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                                         View child = listView.getChildAt(a);
                                         if (child instanceof TextSettingsCell) {
                                             TextSettingsCell textCell = (TextSettingsCell) child;
-                                            ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteGrayText7);
+                                            textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText7));
                                             break;
                                         }
                                     }
@@ -330,7 +297,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                                     finishFragment();
                                 }).create();
                         alertDialog.show();
-                        ThemeBind.textColor((TextView)alertDialog.getButton(Dialog.BUTTON_POSITIVE), Theme.key_text_RedBold);
+                        ((TextView)alertDialog.getButton(Dialog.BUTTON_POSITIVE)).setTextColor(Theme.getColor(Theme.key_text_RedBold));
                     } else if (position == changePasscodeRow) {
                         presentFragment(new PasscodeActivity(TYPE_SETUP_CODE));
                     } else if (position == autoLockRow) {
@@ -338,10 +305,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                             return;
                         }
                         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-                        builder.setTitle(LocaleController.getString(R.string.AutoLock));
+                        builder.setTitle(LocaleController.getString("AutoLock", R.string.AutoLock));
                         final NumberPicker numberPicker = new NumberPicker(getParentActivity());
                         numberPicker.setMinValue(0);
-                        numberPicker.setMaxValue(4);
+                        numberPicker.setMaxValue(5);
                         if (SharedConfig.autoLockIn == 0) {
                             numberPicker.setValue(0);
                         } else if (SharedConfig.autoLockIn == 60) {
@@ -355,7 +322,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         }
                         numberPicker.setFormatter(value -> {
                             if (value == 0) {
-                                return LocaleController.getString(R.string.AutoLockDisabled);
+                                return LocaleController.getString("AutoLockDisabled", R.string.AutoLockDisabled);
                             } else if (value == 1) {
                                 return LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Minutes", 1));
                             } else if (value == 2) {
@@ -368,7 +335,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                             return "";
                         });
                         builder.setView(numberPicker);
-                        builder.setNegativeButton(LocaleController.getString(R.string.Done), (dialog, which) -> {
+                        builder.setNegativeButton(LocaleController.getString("Done", R.string.Done), (dialog, which) -> {
                             which = numberPicker.getValue();
                             if (which == 0) {
                                 SharedConfig.autoLockIn = 0;
@@ -386,42 +353,29 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         });
                         showDialog(builder.create());
                     } else if (position == fingerprintRow) {
-                        SharedConfig.useFingerprintLock = !SharedConfig.useFingerprintLock;
+                        SharedConfig.useFingerprint = !SharedConfig.useFingerprint;
                         UserConfig.getInstance(currentAccount).saveConfig(false);
-                        ((TextCheckCell) view).setChecked(SharedConfig.useFingerprintLock);
+                        ((TextCheckCell) view).setChecked(SharedConfig.useFingerprint);
                     } else if (position == captureRow) {
                         SharedConfig.allowScreenCapture = !SharedConfig.allowScreenCapture;
                         UserConfig.getInstance(currentAccount).saveConfig(false);
                         ((TextCheckCell) view).setChecked(SharedConfig.allowScreenCapture);
                         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetPasscode, false);
                         if (!SharedConfig.allowScreenCapture) {
-                            AlertsCreator.showSimpleAlert(PasscodeActivity.this, LocaleController.getString(R.string.ScreenCaptureAlert));
+                            AlertsCreator.showSimpleAlert(PasscodeActivity.this, LocaleController.getString("ScreenCaptureAlert", R.string.ScreenCaptureAlert));
                         }
-                    } else if (position == walletPasscodeRow) {
-                        final GramWallet wallet = GramWallet.getInstance(currentAccount);
-                        wallet.setNeedsPasscode(!wallet.needsPasscode());
-                        UserConfig.getInstance(currentAccount).saveConfig(false);
-                        ((TextCheckCell) view).setChecked(wallet.needsPasscode());
-                    } else if (position == walletFingerprintRow) {
-                        final GramWallet wallet = GramWallet.getInstance(currentAccount);
-                        final boolean isLocked = wallet.needsFingerprint();
-                        wallet.setNeedsFingerprint(!isLocked, success -> {
-                            if (!success) return;
-                            ((TextCheckCell) view).setChecked(!isLocked);
-                        });
                     }
                 });
                 break;
             }
             case TYPE_SETUP_CODE:
-            case TYPE_ENTER_CODE_TO_MANAGE_SETTINGS:
-            case TYPE_ENTER_CODE_TO_GRAM_WALLET: {
+            case TYPE_ENTER_CODE_TO_MANAGE_SETTINGS: {
                 if (actionBar != null) {
-                    ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite);
+                    actionBar.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
                     actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-                    ThemeBind.actionBarItemsColor(actionBar, Theme.key_windowBackgroundWhiteBlackText, false);
-                    ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarWhiteSelector, false);
+                    actionBar.setItemsColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), false);
+                    actionBar.setItemsBackgroundColor(Theme.getColor(Theme.key_actionBarWhiteSelector), false);
                     actionBar.setCastShadows(false);
                     ActionBarMenu menu = actionBar.createMenu();
 
@@ -473,13 +427,13 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 innerLinearLayout.addView(lockImageView, LayoutHelper.createLinear(120, 120, Gravity.CENTER_HORIZONTAL));
 
                 titleTextView = new TextView(context);
-                ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
-                titleTextView.setTypeface(AndroidUtilities.bold());
+                titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                titleTextView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
                 if (type == TYPE_SETUP_CODE) {
-                    if (!SharedConfig.passcodeHash.isEmpty()) {
-                        titleTextView.setText(LocaleController.getString(R.string.EnterNewPasscode));
+                    if (SharedConfig.passcodeHash.length() != 0) {
+                        titleTextView.setText(LocaleController.getString("EnterNewPasscode", R.string.EnterNewPasscode));
                     } else {
-                        titleTextView.setText(LocaleController.getString(R.string.CreatePasscode));
+                        titleTextView.setText(LocaleController.getString("CreatePasscode", R.string.CreatePasscode));
                     }
                 } else {
                     titleTextView.setText(LocaleController.getString(R.string.EnterYourPasscode));
@@ -491,9 +445,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 descriptionTextSwitcher = new TextViewSwitcher(context);
                 descriptionTextSwitcher.setFactory(() -> {
                     TextView tv = new TextView(context);
-                    ThemeBind.textColor(tv, Theme.key_windowBackgroundWhiteGrayText6);
+                    tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
                     tv.setGravity(Gravity.CENTER_HORIZONTAL);
-                    tv.setLineSpacing(dp(2), 1);
+                    tv.setLineSpacing(AndroidUtilities.dp(2), 1);
                     tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                     return tv;
                 });
@@ -503,8 +457,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
                 TextView forgotPasswordButton = new TextView(context);
                 forgotPasswordButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-                ThemeBind.textColor(forgotPasswordButton, Theme.key_featuredStickers_addButton);
-                forgotPasswordButton.setPadding(dp(32), 0, dp(32), 0);
+                forgotPasswordButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+                forgotPasswordButton.setPadding(AndroidUtilities.dp(32), 0, AndroidUtilities.dp(32), 0);
                 forgotPasswordButton.setGravity((isPassword() ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL) | Gravity.CENTER_VERTICAL);
 
                 forgotPasswordButton.setOnClickListener(v -> AlertsCreator.createForgotPasscodeDialog(context).show());
@@ -515,9 +469,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
                 passcodesDoNotMatchTextView = new TextView(context);
                 passcodesDoNotMatchTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-                ThemeBind.textColor(passcodesDoNotMatchTextView, Theme.key_windowBackgroundWhiteGrayText6);
+                passcodesDoNotMatchTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
                 passcodesDoNotMatchTextView.setText(LocaleController.getString(R.string.PasscodesDoNotMatchTryAgain));
-                passcodesDoNotMatchTextView.setPadding(0, dp(12), 0, dp(12));
+                passcodesDoNotMatchTextView.setPadding(0, AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12));
                 AndroidUtilities.updateViewVisibilityAnimated(passcodesDoNotMatchTextView, false, 1f, false);
                 frameLayout.addView(passcodesDoNotMatchTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 16));
 
@@ -527,7 +481,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 passwordEditText = new EditTextBoldCursor(context);
                 passwordEditText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
                 passwordEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
-                ThemeBind.textColor(passwordEditText, Theme.key_windowBackgroundWhiteBlackText);
+                passwordEditText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                 passwordEditText.setBackground(null);
                 passwordEditText.setMaxLines(1);
                 passwordEditText.setLines(1);
@@ -542,11 +496,11 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 }
                 passwordEditText.setTransformationMethod(PasswordTransformationMethod.getInstance());
                 passwordEditText.setTypeface(Typeface.DEFAULT);
-                ThemeBind.cursorColor(passwordEditText, Theme.key_windowBackgroundWhiteInputFieldActivated);
-                passwordEditText.setCursorSize(dp(20));
+                passwordEditText.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+                passwordEditText.setCursorSize(AndroidUtilities.dp(20));
                 passwordEditText.setCursorWidth(1.5f);
 
-                int padding = dp(16);
+                int padding = AndroidUtilities.dp(16);
                 passwordEditText.setPadding(padding, padding, padding, padding);
 
                 passwordEditText.setOnFocusChangeListener((v, hasFocus) -> outlinePasswordView.animateSelection(hasFocus ? 1 : 0));
@@ -558,8 +512,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
                 passwordButton = new ImageView(context);
                 passwordButton.setImageResource(R.drawable.msg_message);
-                ThemeBind.colorFilter(passwordButton, Theme.key_windowBackgroundWhiteHintText, PorterDuff.Mode.SRC_ATOP);
-                ThemeBind.selectorBackground(passwordButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
+                passwordButton.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
+                passwordButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1));
                 AndroidUtilities.updateViewVisibilityAnimated(passwordButton, type == TYPE_SETUP_CODE && passcodeSetStep == 0, 0.1f, false);
 
                 AtomicBoolean isPasswordShown = new AtomicBoolean(false);
@@ -592,7 +546,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     passwordEditText.setInputType(InputType.TYPE_CLASS_TEXT | (isPasswordShown.get() ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD));
                     passwordEditText.setSelection(selectionStart, selectionEnd);
 
-                    ThemeBind.colorFilter(passwordButton, isPasswordShown.get() ? Theme.key_windowBackgroundWhiteInputFieldActivated : Theme.key_windowBackgroundWhiteHintText, PorterDuff.Mode.SRC_ATOP);
+                    passwordButton.setColorFilter(Theme.getColor(isPasswordShown.get() ? Theme.key_windowBackgroundWhiteInputFieldActivated : Theme.key_windowBackgroundWhiteHintText));
                 });
                 linearLayout.addView(passwordButton, LayoutHelper.createLinearRelatively(24, 24, 0, 0, 0, 14, 0));
 
@@ -685,10 +639,25 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     frameLayout.setTag(Theme.key_windowBackgroundWhite);
                 }
 
-                floatingButton = new FragmentFloatingButton(context, resourceProvider);
-                VerticalPositionAutoAnimator.attach(floatingButton);
-                frameLayout.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParamsBig());
-                floatingButton.setOnClickListener(view -> {
+                floatingButtonContainer = new FrameLayout(context);
+                StateListAnimator animator = new StateListAnimator();
+                animator.addState(new int[]{android.R.attr.state_pressed}, ObjectAnimator.ofFloat(floatingButtonIcon, "translationZ", AndroidUtilities.dp(2), AndroidUtilities.dp(4)).setDuration(200));
+                animator.addState(new int[]{}, ObjectAnimator.ofFloat(floatingButtonIcon, "translationZ", AndroidUtilities.dp(4), AndroidUtilities.dp(2)).setDuration(200));
+                floatingButtonContainer.setStateListAnimator(animator);
+                floatingButtonContainer.setOutlineProvider(new ViewOutlineProvider() {
+                    @SuppressLint("NewApi")
+                    @Override
+                    public void getOutline(View view, Outline outline) {
+                        if (ExteraConfig.squareFab) {
+                            outline.setRoundRect(0, 0, AndroidUtilities.dp(56), AndroidUtilities.dp(56), AndroidUtilities.dp(16));
+                        } else {
+                            outline.setOval(0, 0, AndroidUtilities.dp(56), AndroidUtilities.dp(56));
+                        }
+                    }
+                });
+                floatingAutoAnimator = VerticalPositionAutoAnimator.attach(floatingButtonContainer);
+                frameLayout.addView(floatingButtonContainer, LayoutHelper.createFrame(56, 56, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 24, 16));
+                floatingButtonContainer.setOnClickListener(view -> {
                     if (type == TYPE_SETUP_CODE) {
                         if (passcodeSetStep == 0) {
                             processNext();
@@ -700,14 +669,16 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     }
                 });
 
-                TransformableLoginButtonView floatingButtonIcon = new TransformableLoginButtonView(context);
+                floatingButtonIcon = new TransformableLoginButtonView(context);
                 floatingButtonIcon.setTransformType(TransformableLoginButtonView.TRANSFORM_ARROW_CHECK);
                 floatingButtonIcon.setProgress(0f);
                 floatingButtonIcon.setColor(Theme.getColor(Theme.key_chats_actionIcon));
                 floatingButtonIcon.setDrawBackground(false);
-                floatingButton.setContentDescription(LocaleController.getString(R.string.Next));
-                floatingButton.addView(floatingButtonIcon, LayoutHelper.createFrame(56, 56, Gravity.CENTER));
-                floatingButton.addAdditionalView(floatingButton);
+                floatingButtonContainer.setContentDescription(LocaleController.getString(R.string.Next));
+                floatingButtonContainer.addView(floatingButtonIcon, LayoutHelper.createFrame(56, 56));
+
+                Drawable drawable = CanvasUtils.createFabBackground();
+                floatingButtonContainer.setBackground(drawable);
 
                 updateFields();
                 break;
@@ -739,7 +710,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         if (!animate) {
             keyboardView.setVisibility(visible ? View.VISIBLE : View.GONE);
             keyboardView.setAlpha(visible ? 1 : 0);
-            keyboardView.setTranslationY(visible ? 0 : dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP));
+            keyboardView.setTranslationY(visible ? 0 : AndroidUtilities.dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP));
             fragmentView.requestLayout();
         } else {
             ValueAnimator animator = ValueAnimator.ofFloat(visible ? 0 : 1, visible ? 1 : 0).setDuration(150);
@@ -747,7 +718,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             animator.addUpdateListener(animation -> {
                 float val = (float) animation.getAnimatedValue();
                 keyboardView.setAlpha(val);
-                keyboardView.setTranslationY((1f - val) * dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP) * 0.75f);
+                keyboardView.setTranslationY((1f - val) * AndroidUtilities.dp(CustomPhoneKeyboardView.KEYBOARD_HEIGHT_DP) * 0.75f);
                 fragmentView.requestLayout();
             });
             animator.addListener(new AnimatorListenerAdapter() {
@@ -770,10 +741,56 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     }
 
     /**
+     * Sets floating button visibility
+     *
+     * @param visible   If it should be visible
+     * @param animate   If change should be animated
+     */
+    private void setFloatingButtonVisible(boolean visible, boolean animate) {
+        if (floatingButtonAnimator != null) {
+            floatingButtonAnimator.cancel();
+            floatingButtonAnimator = null;
+        }
+        if (!animate) {
+            floatingAutoAnimator.setOffsetY(visible ? 0 : AndroidUtilities.dp(70));
+            floatingButtonContainer.setAlpha(visible ? 1f : 0f);
+            floatingButtonContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
+        } else {
+            ValueAnimator animator = ValueAnimator.ofFloat(visible ? 0 : 1, visible ? 1 : 0).setDuration(150);
+            animator.setInterpolator(visible ? AndroidUtilities.decelerateInterpolator : AndroidUtilities.accelerateInterpolator);
+            animator.addUpdateListener(animation -> {
+                float val = (float) animation.getAnimatedValue();
+                floatingAutoAnimator.setOffsetY(AndroidUtilities.dp(70) * (1f - val));
+                floatingButtonContainer.setAlpha(val);
+            });
+            animator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationStart(Animator animation) {
+                    if (visible) {
+                        floatingButtonContainer.setVisibility(View.VISIBLE);
+                    }
+                }
+
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    if (!visible) {
+                        floatingButtonContainer.setVisibility(View.GONE);
+                    }
+                    if (floatingButtonAnimator == animation) {
+                        floatingButtonAnimator = null;
+                    }
+                }
+            });
+            animator.start();
+            floatingButtonAnimator = animator;
+        }
+    }
+
+    /**
      * @return New fragment to open when Passcode entry gets clicked
      */
     public static BaseFragment determineOpenFragment() {
-        if (!SharedConfig.passcodeHash.isEmpty()) {
+        if (SharedConfig.passcodeHash.length() != 0) {
             return new PasscodeActivity(TYPE_ENTER_CODE_TO_MANAGE_SETTINGS);
         }
         return new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_SET_PASSCODE);
@@ -847,40 +864,23 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     }
 
     private void updateRows() {
-        walletHeaderRow = -1;
-        walletPasscodeRow = -1;
-        fingerprintRow = -1;
-        walletFingerprintRow = -1;
-        walletInfoRow = -1;
-
         rowCount = 0;
         utyanRow = rowCount++;
         hintRow = rowCount++;
         changePasscodeRow = rowCount++;
         try {
             if (Build.VERSION.SDK_INT >= 23) {
-                if (
-                    BiometricManager.from(ApplicationLoader.applicationContext).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS &&
-                    AndroidUtilities.isKeyguardSecure()
-                ) {
+                if (SystemUtils.hasBiometrics()) {
                     fingerprintRow = rowCount++;
+                } else {
+                    fingerprintRow = -1;
                 }
-            }
+            } else fingerprintRow = -1;
         } catch (Throwable e) {
             FileLog.e(e);
         }
         autoLockRow = rowCount++;
         autoLockDetailRow = rowCount++;
-
-        if (getMessagesController().config.walletAvailable.get()) {
-            walletHeaderRow = rowCount++;
-            walletPasscodeRow = rowCount++;
-            if (GramWalletStorage.deviceHasFingerprint(ApplicationLoader.applicationContext)) {
-                walletFingerprintRow = rowCount++;
-            }
-            walletInfoRow = rowCount++;
-        }
-
         captureHeaderRow = rowCount++;
         captureRow = rowCount++;
         captureDetailRow = rowCount++;
@@ -910,8 +910,6 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         String text;
         if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS) {
             text = LocaleController.getString(R.string.EnterYourPasscodeInfo);
-        } else if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
-            text = LocaleController.getString(R.string.WalletAuthorizeTransactionPasscode);
         } else if (passcodeSetStep == 0) {
             text = LocaleController.getString(currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN ? R.string.CreatePasscodeInfoPIN : R.string.CreatePasscodeInfoPassword);
         } else text = descriptionTextSwitcher.getCurrentView().getText().toString();
@@ -919,8 +917,6 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         boolean animate = !(descriptionTextSwitcher.getCurrentView().getText().equals(text) || TextUtils.isEmpty(descriptionTextSwitcher.getCurrentView().getText()));
         if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS) {
             descriptionTextSwitcher.setText(LocaleController.getString(R.string.EnterYourPasscodeInfo), animate);
-        } else if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
-            descriptionTextSwitcher.setText(LocaleController.getString(R.string.WalletAuthorizeTransactionPasscode));
         } else if (passcodeSetStep == 0) {
             descriptionTextSwitcher.setText(LocaleController.getString(currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN ? R.string.CreatePasscodeInfoPIN : R.string.CreatePasscodeInfoPassword), animate);
         }
@@ -934,12 +930,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         boolean show = isPassword();
         if (show) {
             onShowKeyboardCallback = () -> {
-                floatingButton.setButtonVisible(true, animate);
+                setFloatingButtonVisible(show, animate);
                 AndroidUtilities.cancelRunOnUIThread(onShowKeyboardCallback);
             };
             AndroidUtilities.runOnUIThread(onShowKeyboardCallback, 3000); // Timeout for floating keyboard
         } else {
-            floatingButton.setButtonVisible(false, animate);
+            setFloatingButtonVisible(show, animate);
         }
         setCustomKeyboardVisible(isCustomKeyboardVisible(), animate);
         showKeyboard();
@@ -963,8 +959,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             otherItem.setVisibility(View.GONE);
         }
 
-        titleTextView.setText(LocaleController.getString(R.string.ConfirmCreatePasscode));
-        descriptionTextSwitcher.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.PasscodeReinstallNotice)));
+        titleTextView.setText(LocaleController.getString("ConfirmCreatePasscode", R.string.ConfirmCreatePasscode));
+        descriptionTextSwitcher.setText(AndroidUtilities.replaceTags(LocaleController.getString("PasscodeReinstallNotice", R.string.PasscodeReinstallNotice)));
         firstPassword = isPinCode() ? codeFieldContainer.getCode() : passwordEditText.getText().toString();
         passwordEditText.setText("");
         passwordEditText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -975,12 +971,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
     private boolean isPinCode() {
         return type == TYPE_SETUP_CODE && currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN ||
-                (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET) && SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN;
+                type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS && SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN;
     }
 
     private boolean isPassword() {
         return type == TYPE_SETUP_CODE && currentPasswordType == SharedConfig.PASSCODE_TYPE_PASSWORD ||
-                (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET) && SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD;
+                type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS && SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD;
     }
 
     private void processDone() {
@@ -1009,11 +1005,11 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 return;
             }
 
-            boolean isFirst = SharedConfig.passcodeHash.isEmpty();
+            boolean isFirst = SharedConfig.passcodeHash.length() == 0;
             try {
                 SharedConfig.passcodeSalt = new byte[16];
                 Utilities.random.nextBytes(SharedConfig.passcodeSalt);
-                byte[] passcodeBytes = firstPassword.getBytes(StandardCharsets.UTF_8);
+                byte[] passcodeBytes = firstPassword.getBytes("UTF-8");
                 byte[] bytes = new byte[32 + passcodeBytes.length];
                 System.arraycopy(SharedConfig.passcodeSalt, 0, bytes, 0, 16);
                 System.arraycopy(passcodeBytes, 0, bytes, 16, passcodeBytes.length);
@@ -1038,16 +1034,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 getMediaDataController().buildShortcuts();
                 if (isFirst) {
                     presentFragment(new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS), true);
-                    if (openedSettings != null) {
-                        AndroidUtilities.runOnUIThread(openedSettings);
-                        openedSettings = null;
-                    }
                 } else {
                     finishFragment();
                 }
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetPasscode);
             });
-        } else if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
+        } else if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS) {
             if (SharedConfig.passcodeRetryInMs > 0) {
                 int value = Math.max(1, (int) Math.ceil(SharedConfig.passcodeRetryInMs / 1000.0));
                 Toast.makeText(getParentActivity(), LocaleController.formatString("TooManyTries", R.string.TooManyTries, LocaleController.formatPluralString("Seconds", value)), Toast.LENGTH_SHORT).show();
@@ -1085,35 +1077,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             }
             keyboardView.setEditText(null);
 
-            if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
-                animateSuccessAnimation(() -> {
-                    if (enteredCode != null) {
-                        AndroidUtilities.runOnUIThread(enteredCode);
-                        enteredCode = null;
-                    }
-                    finishFragment();
-                });
-            } else {
-                animateSuccessAnimation(() -> {
-                    presentFragment(new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS), true);
-                    if (openedSettings != null) {
-                        AndroidUtilities.runOnUIThread(openedSettings);
-                        openedSettings = null;
-                    }
-                });
-            }
+            animateSuccessAnimation(() -> {
+                presentFragment(new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS), true);
+            });
         }
-    }
-
-    private Runnable openedSettings;
-    public void setOnOpenedSettings(Runnable openedSettings) {
-        this.openedSettings = openedSettings;
-    }
-
-    private Runnable enteredCode;
-    public PasscodeActivity setOnEnteredCode(Runnable enteredCode) {
-        this.enteredCode = enteredCode;
-        return this;
     }
 
     private void onPasscodeError() {
@@ -1146,7 +1113,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 VIEW_TYPE_HEADER = 3,
                 VIEW_TYPE_UTYAN = 4;
 
-        private final Context mContext;
+        private Context mContext;
 
         public ListAdapter(Context context) {
             mContext = context;
@@ -1156,7 +1123,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
             return position == fingerprintRow || position == autoLockRow || position == captureRow ||
-                    position == changePasscodeRow || position == disablePasscodeRow || position == walletPasscodeRow || position == walletFingerprintRow;
+                    position == changePasscodeRow || position == disablePasscodeRow;
         }
 
         @Override
@@ -1171,16 +1138,18 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             switch (viewType) {
                 case VIEW_TYPE_CHECK:
                     view = new TextCheckCell(mContext);
+                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                     break;
                 case VIEW_TYPE_SETTING:
                     view = new TextSettingsCell(mContext);
+                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                     break;
                 case VIEW_TYPE_HEADER:
                     view = new HeaderCell(mContext);
+                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                     break;
                 case VIEW_TYPE_UTYAN:
                     view = new RLottieImageHolderView(mContext);
-                    view.setTag(RecyclerListView.TAG_NOT_SECTION);
                     break;
                 case VIEW_TYPE_INFO:
                 default:
@@ -1196,26 +1165,22 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 case VIEW_TYPE_CHECK: {
                     TextCheckCell textCell = (TextCheckCell) holder.itemView;
                     if (position == fingerprintRow) {
-                        textCell.setTextAndCheck(LocaleController.getString(R.string.UnlockFingerprint), SharedConfig.useFingerprintLock, false);
+                        textCell.setTextAndCheck(LocaleController.getString("UnlockFingerprint", R.string.UnlockFingerprint), SharedConfig.useFingerprint, true);
                     } else if (position == captureRow) {
                         textCell.setTextAndCheck(LocaleController.getString(R.string.ScreenCaptureShowContent), SharedConfig.allowScreenCapture, false);
-                    } else if (position == walletFingerprintRow) {
-                        textCell.setTextAndCheck(LocaleController.getString(R.string.WalletConfirmWithFingerprint), GramWallet.getInstance(currentAccount).canSend() && GramWallet.getInstance(currentAccount).needsFingerprint(), false);
-                    } else if (position == walletPasscodeRow) {
-                        textCell.setTextAndCheck(LocaleController.getString(R.string.WalletConfirmWithPasscode), GramWallet.getInstance(currentAccount).needsPasscode(), false);
                     }
                     break;
                 }
                 case VIEW_TYPE_SETTING: {
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                     if (position == changePasscodeRow) {
-                        textCell.setText(LocaleController.getString(R.string.ChangePasscode), true);
-                        if (SharedConfig.passcodeHash.isEmpty()) {
+                        textCell.setText(LocaleController.getString("ChangePasscode", R.string.ChangePasscode), true);
+                        if (SharedConfig.passcodeHash.length() == 0) {
                             textCell.setTag(Theme.key_windowBackgroundWhiteGrayText7);
-                            ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteGrayText7);
+                            textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText7));
                         } else {
                             textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
-                            ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
+                            textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                         }
                     } else if (position == autoLockRow) {
                         String val;
@@ -1228,13 +1193,13 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         } else {
                             val = LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Days", (int) Math.ceil(SharedConfig.autoLockIn / 60.0f / 60 / 24)));
                         }
-                        textCell.setTextAndValue(LocaleController.getString(R.string.AutoLock), val, true);
+                        textCell.setTextAndValue(LocaleController.getString("AutoLock", R.string.AutoLock), val, true);
                         textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
-                        ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
+                        textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                     } else if (position == disablePasscodeRow) {
                         textCell.setText(LocaleController.getString(R.string.DisablePasscode), false);
                         textCell.setTag(Theme.key_text_RedBold);
-                        ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedBold);
+                        textCell.setTextColor(Theme.getColor(Theme.key_text_RedBold));
                     }
                     break;
                 }
@@ -1243,8 +1208,6 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     cell.setHeight(46);
                     if (position == captureHeaderRow) {
                         cell.setText(LocaleController.getString(R.string.ScreenCaptureHeader));
-                    } else if (position == walletHeaderRow) {
-                        cell.setText(LocaleController.getString(R.string.WalletLock));
                     }
                     break;
                 }
@@ -1262,12 +1225,11 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         cell.getTextView().setGravity(Gravity.CENTER_HORIZONTAL);
                     } else if (position == autoLockDetailRow) {
                         cell.setText(LocaleController.getString(R.string.AutoLockInfo));
-                        cell.getTextView().setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-                    } else if (position == walletInfoRow) {
-                        cell.setText(LocaleController.getString(R.string.WalletLockInfo));
+                        cell.setBackground(Theme.getThemedDrawableByKey(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                         cell.getTextView().setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
                     } else if (position == captureDetailRow) {
                         cell.setText(LocaleController.getString(R.string.ScreenCaptureInfo));
+                        cell.setBackground(Theme.getThemedDrawableByKey(mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                         cell.getTextView().setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
                     }
                     break;
@@ -1277,13 +1239,13 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
         @Override
         public int getItemViewType(int position) {
-            if (position == fingerprintRow || position == captureRow || position == walletFingerprintRow || position == walletPasscodeRow) {
+            if (position == fingerprintRow || position == captureRow) {
                 return VIEW_TYPE_CHECK;
             } else if (position == changePasscodeRow || position == autoLockRow || position == disablePasscodeRow) {
                 return VIEW_TYPE_SETTING;
-            } else if (position == autoLockDetailRow || position == captureDetailRow || position == hintRow || position == walletInfoRow) {
+            } else if (position == autoLockDetailRow || position == captureDetailRow || position == hintRow) {
                 return VIEW_TYPE_INFO;
-            } else if (position == captureHeaderRow || position == walletHeaderRow) {
+            } else if (position == captureHeaderRow) {
                 return VIEW_TYPE_HEADER;
             } else if (position == utyanRow) {
                 return VIEW_TYPE_UTYAN;
@@ -1293,44 +1255,47 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     }
 
     @Override
-    public void onThemeColorsChanged() {
-        try {
-            if (passwordEditText != null) {
-                ThemeBind.cursorColor(passwordEditText, Theme.key_windowBackgroundWhiteInputFieldActivated);
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-    }
-
-    @Override
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
 
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{TextCheckCell.class, TextSettingsCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
+        themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND | ThemeDescription.FLAG_CHECKTAG, null, null, null, null, Theme.key_windowBackgroundWhite));
         themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND | ThemeDescription.FLAG_CHECKTAG, null, null, null, null, Theme.key_windowBackgroundGray));
 
-        if (type != TYPE_MANAGE_CODE_SETTINGS)
-            themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_actionBarDefaultIcon));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_actionBarDefaultSelector));
         themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUBACKGROUND, null, null, null, null, Theme.key_actionBarDefaultSubmenuBackground));
         themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUITEM, null, null, null, null, Theme.key_actionBarDefaultSubmenuItem));
         themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUITEM | ThemeDescription.FLAG_IMAGECOLOR, null, null, null, null, Theme.key_actionBarDefaultSubmenuItemIcon));
 
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
 
+        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, Theme.dividerPaint, null, null, Theme.key_divider));
 
         themeDescriptions.add(new ThemeDescription(titleTextView, ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteGrayText6));
+        themeDescriptions.add(new ThemeDescription(passwordEditText, ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
         themeDescriptions.add(new ThemeDescription(passwordEditText, ThemeDescription.FLAG_BACKGROUNDFILTER, null, null, null, null, Theme.key_windowBackgroundWhiteInputField));
         themeDescriptions.add(new ThemeDescription(passwordEditText, ThemeDescription.FLAG_BACKGROUNDFILTER | ThemeDescription.FLAG_DRAWABLESELECTEDSTATE, null, null, null, null, Theme.key_windowBackgroundWhiteInputFieldActivated));
 
+        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextCheckCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextCheckCell.class}, new String[]{"checkBox"}, null, null, null, Theme.key_switchTrack));
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextCheckCell.class}, new String[]{"checkBox"}, null, null, null, Theme.key_switchTrackChecked));
 
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CHECKTAG, new Class[]{TextSettingsCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CHECKTAG, new Class[]{TextSettingsCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText7));
+        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextSettingsCell.class}, new String[]{"valueTextView"}, null, null, null, Theme.key_windowBackgroundWhiteValueText));
 
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_BACKGROUNDFILTER, new Class[]{TextInfoPrivacyCell.class}, null, null, null, Theme.key_windowBackgroundGrayShadow));
+        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextInfoPrivacyCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText4));
 
         return themeDescriptions;
     }
 
     private final static class RLottieImageHolderView extends FrameLayout {
-        private final RLottieImageView imageView;
+        private RLottieImageView imageView;
 
         private RLottieImageHolderView(@NonNull Context context) {
             super(context);
@@ -1341,37 +1306,13 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     imageView.playAnimation();
                 }
             });
-            int size = dp(120);
+            int size = AndroidUtilities.dp(120);
             LayoutParams params = new LayoutParams(size, size);
             params.gravity = Gravity.CENTER_HORIZONTAL;
             addView(imageView, params);
 
-            setPadding(0, dp(32), 0, 0);
+            setPadding(0, AndroidUtilities.dp(32), 0, 0);
             setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
-    }
-
-    @Override
-    public boolean isSupportEdgeToEdge() {
-        return type == TYPE_MANAGE_CODE_SETTINGS;
-    }
-
-    @Nullable
-    @Override
-    protected RecyclerListView getListViewForSimpleGlass() {
-        return listView;
-    }
-
-    /** theme editor: colors this page shows (former ThemeDescription keys) */
-    @Override
-    public void addThemeColorKeys(HashSet<Integer> keys) {
-        super.addThemeColorKeys(keys);
-        keys.add(Theme.key_windowBackgroundWhiteGrayText4);
-        keys.add(Theme.key_windowBackgroundWhiteValueText);
-        keys.add(Theme.key_divider);
-        keys.add(Theme.key_actionBarDefaultSelector);
-        keys.add(Theme.key_actionBarDefaultTitle);
-        keys.add(Theme.key_actionBarDefaultIcon);
-        keys.add(Theme.key_actionBarDefault);
     }
 }

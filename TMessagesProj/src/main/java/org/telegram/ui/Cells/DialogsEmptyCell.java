@@ -12,6 +12,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -31,7 +32,6 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.BlurredRecyclerView;
 import org.telegram.ui.Components.Easings;
 import org.telegram.ui.Components.LayoutHelper;
@@ -67,9 +67,9 @@ public class DialogsEmptyCell extends LinearLayout {
     private boolean utyanAnimationTriggered;
     private ValueAnimator utyanAnimator;
 
-    private final RLottieImageView imageView;
-    private final TextView titleView;
-    private final TextViewSwitcher subtitleView;
+    private RLottieImageView imageView;
+    private TextView titleView;
+    private TextViewSwitcher subtitleView;
 
     @EmptyType
     private int currentType = TYPE_UNSPECIFIED;
@@ -77,7 +77,7 @@ public class DialogsEmptyCell extends LinearLayout {
     @RawRes
     private int prevIcon;
 
-    private final int currentAccount = UserConfig.selectedAccount;
+    private int currentAccount = UserConfig.selectedAccount;
 
     public DialogsEmptyCell(Context context) {
         super(context);
@@ -97,16 +97,16 @@ public class DialogsEmptyCell extends LinearLayout {
         });
 
         titleView = new TextView(context);
-        ThemeBind.textColor(titleView, Theme.key_chats_nameMessage_threeLines);
+        titleView.setTextColor(Theme.getColor(Theme.key_chats_nameMessage_threeLines));
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-        titleView.setTypeface(AndroidUtilities.bold());
+        titleView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         titleView.setGravity(Gravity.CENTER);
         addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 52, 10, 52, 0));
 
         subtitleView = new TextViewSwitcher(context);
         subtitleView.setFactory(() -> {
             TextView tv = new TextView(context);
-            ThemeBind.textColor(tv, Theme.key_chats_message);
+            tv.setTextColor(Theme.getColor(Theme.key_chats_message));
             tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             tv.setGravity(Gravity.CENTER);
             tv.setLineSpacing(AndroidUtilities.dp(2), 1);
@@ -136,26 +136,26 @@ public class DialogsEmptyCell extends LinearLayout {
             case TYPE_WELCOME_WITH_CONTACTS:
             case TYPE_WELCOME_NO_CONTACTS:
                 icon = R.raw.utyan_newborn;
-                help = LocaleController.getString(R.string.NoChatsHelp);
-                titleView.setText(LocaleController.getString(R.string.NoChats));
+                help = LocaleController.getString("NoChatsHelp", R.string.NoChatsHelp);
+                titleView.setText(LocaleController.getString("NoChats", R.string.NoChats));
                 break;
             case TYPE_FILTER_NO_CHATS_TO_DISPLAY:
                 imageView.setAutoRepeat(false);
                 icon = R.raw.filter_no_chats;
                 if (forward) {
-                    titleView.setText(LocaleController.getString(R.string.FilterNoChatsToForward));
-                    help = LocaleController.getString(R.string.FilterNoChatsToForwardInfo);
+                    titleView.setText(LocaleController.getString("FilterNoChatsToForward", R.string.FilterNoChatsToForward));
+                    help = LocaleController.getString("FilterNoChatsToForwardInfo", R.string.FilterNoChatsToForwardInfo);
                 } else {
-                    titleView.setText(LocaleController.getString(R.string.FilterNoChatsToDisplay));
-                    help = LocaleController.getString(R.string.FilterNoChatsToDisplayInfo);
+                    titleView.setText(LocaleController.getString("FilterNoChatsToDisplay", R.string.FilterNoChatsToDisplay));
+                    help = LocaleController.getString("FilterNoChatsToDisplayInfo", R.string.FilterNoChatsToDisplayInfo);
                 }
                 break;
             default:
             case TYPE_FILTER_ADDING_CHATS:
                 imageView.setAutoRepeat(true);
                 icon = R.raw.filter_new;
-                help = LocaleController.getString(R.string.FilterAddingChatsInfo);
-                titleView.setText(LocaleController.getString(R.string.FilterAddingChats));
+                help = LocaleController.getString("FilterAddingChatsInfo", R.string.FilterAddingChatsInfo);
+                titleView.setText(LocaleController.getString("FilterAddingChats", R.string.FilterAddingChats));
                 break;
         }
         if (icon != 0) {
@@ -163,7 +163,7 @@ public class DialogsEmptyCell extends LinearLayout {
             if (currentType == TYPE_WELCOME_WITH_CONTACTS) {
                 if (isUtyanAnimationTriggered()) {
                     utyanCollapseProgress = 1f;
-                    String noChatsContactsHelp = LocaleController.getString(R.string.NoChatsContactsHelp);
+                    String noChatsContactsHelp = LocaleController.getString("NoChatsContactsHelp", R.string.NoChatsContactsHelp);
                     if (AndroidUtilities.isTablet() && !AndroidUtilities.isSmallTablet()) {
                         noChatsContactsHelp = noChatsContactsHelp.replace('\n', ' ');
                     }
@@ -225,7 +225,7 @@ public class DialogsEmptyCell extends LinearLayout {
         }
         utyanAnimationTriggered = true;
         if (changeContactsHelp) {
-            String noChatsContactsHelp = LocaleController.getString(R.string.NoChatsContactsHelp);
+            String noChatsContactsHelp = LocaleController.getString("NoChatsContactsHelp", R.string.NoChatsContactsHelp);
             if (AndroidUtilities.isTablet() && !AndroidUtilities.isSmallTablet()) {
                 noChatsContactsHelp = noChatsContactsHelp.replace('\n', ' ');
             }
@@ -277,7 +277,7 @@ public class DialogsEmptyCell extends LinearLayout {
             }
         }
         if (currentType == TYPE_WELCOME_NO_CONTACTS || currentType == TYPE_WELCOME_WITH_CONTACTS) {
-            offset -= (int) ((ActionBar.getCurrentActionBarHeight() / 2f) * (1f - utyanCollapseProgress));
+            offset -= (int) (ActionBar.getCurrentActionBarHeight() / 2f) * (1f - utyanCollapseProgress);
         }
         imageView.setTranslationY(offset);
         titleView.setTranslationY(offset);
@@ -288,12 +288,18 @@ public class DialogsEmptyCell extends LinearLayout {
         int totalHeight;
         if (getParent() instanceof View) {
             View view = (View) getParent();
-            totalHeight = view.getMeasuredHeight() - view.getPaddingTop() - view.getPaddingBottom();
+            totalHeight = view.getMeasuredHeight();
+            if (view.getPaddingTop() != 0) {
+                totalHeight -= AndroidUtilities.statusBarHeight;
+            }
         } else {
             totalHeight = MeasureSpec.getSize(heightMeasureSpec);
         }
         if (totalHeight == 0) {
             totalHeight = AndroidUtilities.displaySize.y - ActionBar.getCurrentActionBarHeight() - AndroidUtilities.statusBarHeight;
+        }
+        if (getParent() instanceof BlurredRecyclerView) {
+            totalHeight -= ((BlurredRecyclerView) getParent()).blurTopPadding;
         }
 
         return (int) (totalHeight + (AndroidUtilities.dp(320) - totalHeight) * utyanCollapseProgress);
@@ -326,9 +332,7 @@ public class DialogsEmptyCell extends LinearLayout {
             if (!arrayList.isEmpty()) {
                 totalHeight -= AndroidUtilities.dp(72) * arrayList.size() + arrayList.size() - 1 + AndroidUtilities.dp(12 + 38);
             }
-            super.onMeasure(
-                MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(totalHeight, MeasureSpec.EXACTLY));
+            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(totalHeight, MeasureSpec.EXACTLY));
         } else {
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(166), MeasureSpec.EXACTLY));
         }

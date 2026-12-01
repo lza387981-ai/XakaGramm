@@ -14,18 +14,17 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
-import android.os.Build;
 import android.util.Pair;
 import android.util.SparseArray;
 
+import androidx.annotation.NonNull;
 import androidx.collection.LongSparseArray;
 
+import com.radolyn.ayugram.AyuFilter;
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
-import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.LaunchActivity;
 
@@ -61,24 +60,24 @@ public class DownloadController extends BaseController implements NotificationCe
     public static final int PRESET_SIZE_NUM_AUDIO = 3;
 
     private int lastCheckMask = 0;
-    private ArrayList<DownloadObject> photoDownloadQueue = new ArrayList<>();
-    private ArrayList<DownloadObject> audioDownloadQueue = new ArrayList<>();
-    private ArrayList<DownloadObject> documentDownloadQueue = new ArrayList<>();
-    private ArrayList<DownloadObject> videoDownloadQueue = new ArrayList<>();
-    private HashMap<String, DownloadObject> downloadQueueKeys = new HashMap<>();
-    private HashMap<Pair<Long, Integer>, DownloadObject> downloadQueuePairs = new HashMap<>();
+    private final ArrayList<DownloadObject> photoDownloadQueue = new ArrayList<>();
+    private final ArrayList<DownloadObject> audioDownloadQueue = new ArrayList<>();
+    private final ArrayList<DownloadObject> documentDownloadQueue = new ArrayList<>();
+    private final ArrayList<DownloadObject> videoDownloadQueue = new ArrayList<>();
+    private final HashMap<String, DownloadObject> downloadQueueKeys = new HashMap<>();
+    private final HashMap<Pair<Long, Integer>, DownloadObject> downloadQueuePairs = new HashMap<>();
 
-    private HashMap<String, ArrayList<WeakReference<FileDownloadProgressListener>>> loadingFileObservers = new HashMap<>();
-    private HashMap<String, ArrayList<MessageObject>> loadingFileMessagesObservers = new HashMap<>();
-    private SparseArray<String> observersByTag = new SparseArray<>();
+    private final HashMap<String, ArrayList<WeakReference<FileDownloadProgressListener>>> loadingFileObservers = new HashMap<>();
+    private final HashMap<String, ArrayList<MessageObject>> loadingFileMessagesObservers = new HashMap<>();
+    private final SparseArray<String> observersByTag = new SparseArray<>();
     private boolean listenerInProgress = false;
-    private HashMap<String, FileDownloadProgressListener> addLaterArray = new HashMap<>();
-    private ArrayList<FileDownloadProgressListener> deleteLaterArray = new ArrayList<>();
+    private final HashMap<String, FileDownloadProgressListener> addLaterArray = new HashMap<>();
+    private final ArrayList<FileDownloadProgressListener> deleteLaterArray = new ArrayList<>();
     private int lastTag = 0;
 
     private boolean loadingAutoDownloadConfig;
 
-    private LongSparseArray<Long> typingTimes = new LongSparseArray<>();
+    private final LongSparseArray<Long> typingTimes = new LongSparseArray<>();
 
     public final ArrayList<MessageObject> downloadingFiles = new ArrayList<>();
     public final ArrayList<MessageObject> recentDownloadingFiles = new ArrayList<>();
@@ -89,13 +88,12 @@ public class DownloadController extends BaseController implements NotificationCe
         public long[] sizes = new long[4];
         public boolean preloadVideo;
         public boolean preloadMusic;
-        public boolean preloadStories;
         public boolean lessCallData;
         public boolean enabled;
         public int maxVideoBitrate;
 
-        public Preset(int[] m, long p, long v, long f, boolean pv, boolean pm, boolean e, boolean l, int bitrate, boolean preloadStories) {
-            System.arraycopy(m, 0, mask, 0, Math.max(m.length, mask.length));
+        public Preset(int[] m, long p, long v, long f, boolean pv, boolean pm, boolean e, boolean l, int bitrate) {
+            System.arraycopy(m, 0, mask, 0, mask.length);
             sizes[PRESET_SIZE_NUM_PHOTO] = p;
             sizes[PRESET_SIZE_NUM_VIDEO] = v;
             sizes[PRESET_SIZE_NUM_DOCUMENT] = f;
@@ -105,7 +103,6 @@ public class DownloadController extends BaseController implements NotificationCe
             lessCallData = l;
             maxVideoBitrate = bitrate;
             enabled = e;
-            this.preloadStories = preloadStories;
         }
 
         public Preset(String str, String deafultValue) {
@@ -138,15 +135,6 @@ public class DownloadController extends BaseController implements NotificationCe
                     }
                     maxVideoBitrate = Utilities.parseInt(defaultArgs[12]);
                 }
-
-                if (args.length >= 14) {
-                    preloadStories = Utilities.parseInt(args[13]) == 1;
-                } else {
-                    if (defaultArgs == null) {
-                        defaultArgs = deafultValue.split("_");
-                    }
-                    preloadStories = Utilities.parseInt(defaultArgs[13]) == 1;
-                }
             }
         }
 
@@ -157,7 +145,6 @@ public class DownloadController extends BaseController implements NotificationCe
             preloadMusic = preset.preloadMusic;
             lessCallData = preset.lessCallData;
             maxVideoBitrate = preset.maxVideoBitrate;
-            preloadStories = preset.preloadStories;
         }
 
         public void set(TLRPC.TL_autoDownloadSettings settings) {
@@ -185,11 +172,9 @@ public class DownloadController extends BaseController implements NotificationCe
                     mask[a] &=~ AUTODOWNLOAD_TYPE_DOCUMENT;
                 }
             }
-            //TODO stories
-            // fill flag from server
-            preloadStories = true;
         }
 
+        @NonNull
         @Override
         public String toString() {
             return mask[0] + "_" + mask[1] + "_" + mask[2] + "_" + mask[3] +
@@ -201,8 +186,7 @@ public class DownloadController extends BaseController implements NotificationCe
                     "_" + (preloadMusic ? 1 : 0) +
                     "_" + (enabled ? 1 : 0) +
                     "_" + (lessCallData ? 1 : 0) +
-                    "_" + maxVideoBitrate +
-                    "_" + (preloadStories ? 1 : 0);
+                    "_" + maxVideoBitrate;
         }
 
         public boolean equals(Preset obj) {
@@ -216,13 +200,12 @@ public class DownloadController extends BaseController implements NotificationCe
                     sizes[3] == obj.sizes[3] &&
                     preloadVideo == obj.preloadVideo &&
                     preloadMusic == obj.preloadMusic &&
-                    maxVideoBitrate == obj.maxVideoBitrate &&
-                    preloadStories == obj.preloadStories;
+                    maxVideoBitrate == obj.maxVideoBitrate;
         }
 
         public boolean isEnabled() {
-            for (int a = 0; a < mask.length; a++) {
-                if (mask[a] != 0) {
+            for (int i : mask) {
+                if (i != 0) {
                     return true;
                 }
             }
@@ -240,7 +223,7 @@ public class DownloadController extends BaseController implements NotificationCe
     public int currentWifiPreset;
     public int currentRoamingPreset;
     
-    private static volatile DownloadController[] Instance = new DownloadController[UserConfig.MAX_ACCOUNT_COUNT];
+    private static final DownloadController[] Instance = new DownloadController[UserConfig.MAX_ACCOUNT_COUNT];
 
     public static DownloadController getInstance(int num) {
         DownloadController localInstance = Instance[num];
@@ -258,11 +241,10 @@ public class DownloadController extends BaseController implements NotificationCe
     public DownloadController(int instance) {
         super(instance);
         SharedPreferences preferences = MessagesController.getMainSettings(currentAccount);
-        String defaultLow = "1_1_1_1_1048576_512000_512000_524288_0_0_1_1_50_0";
-        String defaultMedium = "13_13_13_13_1048576_10485760_1048576_524288_1_1_1_0_100_1";
-        String defaultHigh = "13_13_13_13_1048576_15728640_3145728_524288_1_1_1_0_100_1";
+        String defaultLow = "1_1_1_1_1048576_512000_512000_524288_0_0_1_1_50";
+        String defaultMedium = "13_13_13_13_1048576_10485760_1048576_524288_1_1_1_0_100";
+        String defaultHigh = "13_13_13_13_1048576_15728640_3145728_524288_1_1_1_0_100";
         lowPreset = new Preset(preferences.getString("preset0", defaultLow), defaultLow);
-        lowPreset.preloadStories = false;
         mediumPreset = new Preset(preferences.getString("preset1", defaultMedium), defaultMedium);
         highPreset = new Preset(preferences.getString("preset2", defaultHigh), defaultHigh);
         boolean newConfig;
@@ -274,7 +256,7 @@ public class DownloadController extends BaseController implements NotificationCe
             currentWifiPreset = preferences.getInt("currentWifiPreset", 3);
             currentRoamingPreset = preferences.getInt("currentRoamingPreset", 3);
             if (!newConfig) {
-                preferences.edit().putBoolean("newConfig", true).commit();
+                preferences.edit().putBoolean("newConfig", true).apply();
             }
         } else {
             int[] mobileDataDownloadMask = new int[4];
@@ -305,9 +287,9 @@ public class DownloadController extends BaseController implements NotificationCe
             roamingMaxFileSize[3] = preferences.getLong("roamingMaxDownloadSize" + 3, lowPreset.sizes[PRESET_SIZE_NUM_DOCUMENT]);
 
             boolean globalAutodownloadEnabled = preferences.getBoolean("globalAutodownloadEnabled", true);
-            mobilePreset = new Preset(mobileDataDownloadMask, mediumPreset.sizes[PRESET_SIZE_NUM_PHOTO], mobileMaxFileSize[2], mobileMaxFileSize[3], true, true, globalAutodownloadEnabled, false, 100, false);
-            wifiPreset = new Preset(wifiDownloadMask, highPreset.sizes[PRESET_SIZE_NUM_PHOTO], wifiMaxFileSize[2], wifiMaxFileSize[3], true, true, globalAutodownloadEnabled, false, 100, true);
-            roamingPreset = new Preset(roamingDownloadMask, lowPreset.sizes[PRESET_SIZE_NUM_PHOTO], roamingMaxFileSize[2], roamingMaxFileSize[3], false, false, globalAutodownloadEnabled, true, 50, true);
+            mobilePreset = new Preset(mobileDataDownloadMask, mediumPreset.sizes[PRESET_SIZE_NUM_PHOTO], mobileMaxFileSize[2], mobileMaxFileSize[3], true, true, globalAutodownloadEnabled, false, 100);
+            wifiPreset = new Preset(wifiDownloadMask, highPreset.sizes[PRESET_SIZE_NUM_PHOTO], wifiMaxFileSize[2], wifiMaxFileSize[3], true, true, globalAutodownloadEnabled, false, 100);
+            roamingPreset = new Preset(roamingDownloadMask, lowPreset.sizes[PRESET_SIZE_NUM_PHOTO], roamingMaxFileSize[2], roamingMaxFileSize[3], false, false, globalAutodownloadEnabled, true, 50);
 
             SharedPreferences.Editor editor = preferences.edit();
             editor.putBoolean("newConfig", true);
@@ -317,7 +299,7 @@ public class DownloadController extends BaseController implements NotificationCe
             editor.putInt("currentMobilePreset", currentMobilePreset = 3);
             editor.putInt("currentWifiPreset", currentWifiPreset = 3);
             editor.putInt("currentRoamingPreset", currentRoamingPreset = 3);
-            editor.commit();
+            editor.apply();
         }
 
         AndroidUtilities.runOnUIThread(() -> {
@@ -337,11 +319,7 @@ public class DownloadController extends BaseController implements NotificationCe
             }
         };
         IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
-        if (Build.VERSION.SDK_INT >= 33) {
-            ApplicationLoader.applicationContext.registerReceiver(networkStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            ApplicationLoader.applicationContext.registerReceiver(networkStateReceiver, filter);
-        }
+        ApplicationLoader.applicationContext.registerReceiver(networkStateReceiver, filter);
 
         if (getUserConfig().isClientActivated()) {
             checkAutodownloadSettings();
@@ -353,15 +331,14 @@ public class DownloadController extends BaseController implements NotificationCe
             return;
         }
         loadingAutoDownloadConfig = true;
-        TL_account.getAutoDownloadSettings req = new TL_account.getAutoDownloadSettings();
+        TLRPC.TL_account_getAutoDownloadSettings req = new TLRPC.TL_account_getAutoDownloadSettings();
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             loadingAutoDownloadConfig = false;
             getUserConfig().autoDownloadConfigLoadTime = System.currentTimeMillis();
             getUserConfig().saveConfig(false);
             if (response != null) {
-                TL_account.autoDownloadSettings res = (TL_account.autoDownloadSettings) response;
+                TLRPC.TL_account_autoDownloadSettings res = (TLRPC.TL_account_autoDownloadSettings) response;
                 lowPreset.set(res.low);
-                lowPreset.preloadStories = false;
                 mediumPreset.set(res.medium);
                 highPreset.set(res.high);
                 for (int a = 0; a < 3; a++) {
@@ -375,7 +352,6 @@ public class DownloadController extends BaseController implements NotificationCe
                     }
                     if (preset.equals(lowPreset)) {
                         preset.set(res.low);
-                        preset.preloadStories = false;
                     } else if (preset.equals(mediumPreset)) {
                         preset.set(res.medium);
                     } else if (preset.equals(highPreset)) {
@@ -390,10 +366,7 @@ public class DownloadController extends BaseController implements NotificationCe
                 editor.putString("preset0", lowPreset.toString());
                 editor.putString("preset1", mediumPreset.toString());
                 editor.putString("preset2", highPreset.toString());
-                editor.commit();
-                String str1 = lowPreset.toString();
-                String str2 = mediumPreset.toString();
-                String str3 = highPreset.toString();
+                editor.apply();
                 checkAutodownloadSettings();
             }
         }));
@@ -607,21 +580,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public boolean canDownloadMedia(MessageObject messageObject) {
-        if (messageObject.type == MessageObject.TYPE_STORY) {
-            if (!SharedConfig.isAutoplayVideo()) return false;
-            TLRPC.TL_messageMediaStory mediaStory = (TLRPC.TL_messageMediaStory) MessageObject.getMedia(messageObject);
-            TL_stories.StoryItem storyItem = mediaStory.storyItem;
-            if (storyItem == null || storyItem.media == null || storyItem.media.document == null || !storyItem.isPublic) {
-                return false;
-            }
-            return true;
-        }
-        if (messageObject.sponsoredMedia != null) {
-            return true;
-        }
-        if (messageObject.isHiddenSensitive())
-            return false;
-        return canDownloadMediaInternal(messageObject) == 1;
+        return canDownloadMedia(messageObject.messageOwner) == 1;
     }
 
     public boolean canDownloadMedia(int type, long size) {
@@ -649,219 +608,20 @@ public class DownloadController extends BaseController implements NotificationCe
         return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0);
     }
 
-    public int canDownloadMediaType(MessageObject messageObject) {
-        if (messageObject.type == MessageObject.TYPE_STORY) {
-            if (!SharedConfig.isAutoplayVideo()) return 0;
-            TLRPC.TL_messageMediaStory mediaStory = (TLRPC.TL_messageMediaStory) MessageObject.getMedia(messageObject);
-            TL_stories.StoryItem storyItem = mediaStory.storyItem;
-            if (storyItem == null || storyItem.media == null || storyItem.media.document == null || !storyItem.isPublic) {
-                return 0;
-            }
-            return 2;
-        }
-        if (messageObject.sponsoredMedia != null) {
-            return 2;
-        }
-        if (messageObject.isHiddenSensitive())
-            return 0;
-        return canDownloadMediaInternal(messageObject);
-    }
-
-    public int canDownloadMediaType(MessageObject messageObject, long overrideSize) {
-        if (messageObject.type == MessageObject.TYPE_STORY) {
-            if (!SharedConfig.isAutoplayVideo()) return 0;
-            TLRPC.TL_messageMediaStory mediaStory = (TLRPC.TL_messageMediaStory) MessageObject.getMedia(messageObject);
-            TL_stories.StoryItem storyItem = mediaStory.storyItem;
-            if (storyItem == null || storyItem.media == null || storyItem.media.document == null || !storyItem.isPublic) {
-                return 0;
-            }
-            return 2;
-        }
-        if (messageObject.sponsoredMedia != null) {
-            return 2;
-        }
-        if (messageObject.isHiddenSensitive())
-            return 0;
-        return canDownloadMediaInternal(messageObject, overrideSize);
-    }
-
-    private int canDownloadMediaInternal(MessageObject message) {
-        if (message == null || message.messageOwner == null) return 0;
-        if (message.messageOwner.media instanceof TLRPC.TL_messageMediaStory) {
-            return canPreloadStories() ? 2 : 0;
-        }
-        TLRPC.Message msg = message.messageOwner;
-        int type;
-        boolean isVideo;
-        if ((isVideo = MessageObject.isVideoMessage(msg)) || MessageObject.isGifMessage(msg) || MessageObject.isRoundVideoMessage(msg) || MessageObject.isGameMessage(msg)) {
-            type = AUTODOWNLOAD_TYPE_VIDEO;
-        } else if (MessageObject.isVoiceMessage(msg)) {
-            type = AUTODOWNLOAD_TYPE_AUDIO;
-        } else if (MessageObject.isPhoto(msg) || MessageObject.isStickerMessage(msg) || MessageObject.isAnimatedStickerMessage(msg)) {
-            type = AUTODOWNLOAD_TYPE_PHOTO;
-        } else if (MessageObject.getDocument(msg) != null) {
-            type = AUTODOWNLOAD_TYPE_DOCUMENT;
-        } else {
-            return 0;
-        }
-        int index;
-        TLRPC.Peer peer = msg.peer_id;
-        if (peer != null) {
-            if (peer.user_id != 0) {
-                if (getContactsController().contactsDict.containsKey(peer.user_id)) {
-                    index = 0;
-                } else {
-                    index = 1;
-                }
-            } else if (peer.chat_id != 0) {
-                if (msg.from_id instanceof TLRPC.TL_peerUser && getContactsController().contactsDict.containsKey(msg.from_id.user_id)) {
-                    index = 0;
-                } else {
-                    index = 2;
-                }
-            } else {
-                TLRPC.Chat chat = msg.peer_id.channel_id != 0 ? getMessagesController().getChat(msg.peer_id.channel_id) : null;
-                if (ChatObject.isChannel(chat) && chat.megagroup) {
-                    if (msg.from_id instanceof TLRPC.TL_peerUser && getContactsController().contactsDict.containsKey(msg.from_id.user_id)) {
-                        index = 0;
-                    } else {
-                        index = 2;
-                    }
-                } else {
-                    index = 3;
-                }
-            }
-        } else {
-            index = 1;
-        }
-        Preset preset;
-        int networkType = ApplicationLoader.getAutodownloadNetworkType();
-        if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
-                return 0;
-            }
-            preset = getCurrentWiFiPreset();
-
-        } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
-                return 0;
-            }
-            preset = getCurrentRoamingPreset();
-        } else {
-            if (!mobilePreset.enabled) {
-                return 0;
-            }
-            preset = getCurrentMobilePreset();
-        }
-        int mask = preset.mask[index];
-        long maxSize;
-        if (type == AUTODOWNLOAD_TYPE_AUDIO) {
-            maxSize = Math.max(512 * 1024, preset.sizes[typeToIndex(type)]);
-        } else {
-            maxSize = preset.sizes[typeToIndex(type)];
-        }
-        long size;
-        if (message.highestQuality != null) {
-            size = message.highestQuality.document.size;
-        } else if (message.thumbQuality != null) {
-            size = message.thumbQuality.document.size;
-        } else {
-            size = MessageObject.getMessageSize(msg);
-        }
-        if (isVideo && preset.preloadVideo && size > maxSize && maxSize > 2 * 1024 * 1024) {
-            return (mask & type) != 0 ? 2 : 0;
-        } else {
-            return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
-        }
-    }
-
-    private int canDownloadMediaInternal(MessageObject message, long overrideSize) {
-        if (message == null || message.messageOwner == null) return 0;
-        if (message.messageOwner.media instanceof TLRPC.TL_messageMediaStory) {
-            return canPreloadStories() ? 2 : 0;
-        }
-        TLRPC.Message msg = message.messageOwner;
-        int type;
-        boolean isVideo;
-        if ((isVideo = MessageObject.isVideoMessage(msg)) || MessageObject.isGifMessage(msg) || MessageObject.isRoundVideoMessage(msg) || MessageObject.isGameMessage(msg)) {
-            type = AUTODOWNLOAD_TYPE_VIDEO;
-        } else if (MessageObject.isVoiceMessage(msg)) {
-            type = AUTODOWNLOAD_TYPE_AUDIO;
-        } else if (MessageObject.isPhoto(msg) || MessageObject.isStickerMessage(msg) || MessageObject.isAnimatedStickerMessage(msg)) {
-            type = AUTODOWNLOAD_TYPE_PHOTO;
-        } else if (MessageObject.getDocument(msg) != null) {
-            type = AUTODOWNLOAD_TYPE_DOCUMENT;
-        } else {
-            return 0;
-        }
-        int index;
-        TLRPC.Peer peer = msg.peer_id;
-        if (peer != null) {
-            if (peer.user_id != 0) {
-                if (getContactsController().contactsDict.containsKey(peer.user_id)) {
-                    index = 0;
-                } else {
-                    index = 1;
-                }
-            } else if (peer.chat_id != 0) {
-                if (msg.from_id instanceof TLRPC.TL_peerUser && getContactsController().contactsDict.containsKey(msg.from_id.user_id)) {
-                    index = 0;
-                } else {
-                    index = 2;
-                }
-            } else {
-                TLRPC.Chat chat = msg.peer_id.channel_id != 0 ? getMessagesController().getChat(msg.peer_id.channel_id) : null;
-                if (ChatObject.isChannel(chat) && chat.megagroup) {
-                    if (msg.from_id instanceof TLRPC.TL_peerUser && getContactsController().contactsDict.containsKey(msg.from_id.user_id)) {
-                        index = 0;
-                    } else {
-                        index = 2;
-                    }
-                } else {
-                    index = 3;
-                }
-            }
-        } else {
-            index = 1;
-        }
-        Preset preset;
-        int networkType = ApplicationLoader.getAutodownloadNetworkType();
-        if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
-                return 0;
-            }
-            preset = getCurrentWiFiPreset();
-
-        } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
-                return 0;
-            }
-            preset = getCurrentRoamingPreset();
-        } else {
-            if (!mobilePreset.enabled) {
-                return 0;
-            }
-            preset = getCurrentMobilePreset();
-        }
-        final int mask = preset.mask[index];
-        final long maxSize;
-        if (type == AUTODOWNLOAD_TYPE_AUDIO) {
-            maxSize = Math.max(512 * 1024, preset.sizes[typeToIndex(type)]);
-        } else {
-            maxSize = preset.sizes[typeToIndex(type)];
-        }
-        final long size = overrideSize;
-        if (isVideo && preset.preloadVideo && size > maxSize && maxSize > 2 * 1024 * 1024) {
-            return (mask & type) != 0 ? 2 : 0;
-        } else {
-            return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
-        }
-    }
-
     public int canDownloadMedia(TLRPC.Message message) {
-        if (message == null || message.media instanceof TLRPC.TL_messageMediaStory) {
-            return canPreloadStories() ? 2 : 0;
+        if (message == null) {
+            return 0;
         }
+
+        // --- AyuGram hook
+
+        var isFiltered = AyuFilter.isFiltered(new MessageObject(currentAccount, message, false, false), null);
+        if (isFiltered) {
+            return 0;
+        }
+
+        // --- AyuGram hook
+
         int type;
         boolean isVideo;
         if ((isVideo = MessageObject.isVideoMessage(message)) || MessageObject.isGifMessage(message) || MessageObject.isRoundVideoMessage(message) || MessageObject.isGameMessage(message)) {
@@ -939,88 +699,6 @@ public class DownloadController extends BaseController implements NotificationCe
         }
     }
 
-    public int canDownloadMedia(TLRPC.Message message, TLRPC.MessageMedia media) {
-        if (message == null || media instanceof TLRPC.TL_messageMediaStory) {
-            return canPreloadStories() ? 2 : 0;
-        }
-        int type;
-        boolean isVideo = false;
-        if (MessageObject.isVideoDocument(media.document)) {
-            isVideo = true;
-            type = AUTODOWNLOAD_TYPE_VIDEO;
-        } else if (MessageObject.isVoiceDocument(media.document)) {
-            type = AUTODOWNLOAD_TYPE_AUDIO;
-        } else if (media instanceof TLRPC.TL_messageMediaPhoto) {
-            type = AUTODOWNLOAD_TYPE_PHOTO;
-        } else if (media.document != null) {
-            type = AUTODOWNLOAD_TYPE_DOCUMENT;
-        } else {
-            return 0;
-        }
-        int index;
-        TLRPC.Peer peer = message.peer_id;
-        if (peer != null) {
-            if (peer.user_id != 0) {
-                if (getContactsController().contactsDict.containsKey(peer.user_id)) {
-                    index = 0;
-                } else {
-                    index = 1;
-                }
-            } else if (peer.chat_id != 0) {
-                if (message.from_id instanceof TLRPC.TL_peerUser && getContactsController().contactsDict.containsKey(message.from_id.user_id)) {
-                    index = 0;
-                } else {
-                    index = 2;
-                }
-            } else {
-                TLRPC.Chat chat = message.peer_id.channel_id != 0 ? getMessagesController().getChat(message.peer_id.channel_id) : null;
-                if (ChatObject.isChannel(chat) && chat.megagroup) {
-                    if (message.from_id instanceof TLRPC.TL_peerUser && getContactsController().contactsDict.containsKey(message.from_id.user_id)) {
-                        index = 0;
-                    } else {
-                        index = 2;
-                    }
-                } else {
-                    index = 3;
-                }
-            }
-        } else {
-            index = 1;
-        }
-        Preset preset;
-        int networkType = ApplicationLoader.getAutodownloadNetworkType();
-        if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
-                return 0;
-            }
-            preset = getCurrentWiFiPreset();
-
-        } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
-                return 0;
-            }
-            preset = getCurrentRoamingPreset();
-        } else {
-            if (!mobilePreset.enabled) {
-                return 0;
-            }
-            preset = getCurrentMobilePreset();
-        }
-        int mask = preset.mask[index];
-        long maxSize;
-        if (type == AUTODOWNLOAD_TYPE_AUDIO) {
-            maxSize = Math.max(512 * 1024, preset.sizes[typeToIndex(type)]);
-        } else {
-            maxSize = preset.sizes[typeToIndex(type)];
-        }
-        long size = MessageObject.getMediaSize(media);
-        if (isVideo && preset.preloadVideo && size > maxSize && maxSize > 2 * 1024 * 1024) {
-            return (mask & type) != 0 ? 2 : 0;
-        } else {
-            return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
-        }
-    }
-
     protected boolean canDownloadNextTrack() {
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
@@ -1065,7 +743,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public void savePresetToServer(int type) {
-        TL_account.saveAutoDownloadSettings req = new TL_account.saveAutoDownloadSettings();
+        TLRPC.TL_account_saveAutoDownloadSettings req = new TLRPC.TL_account_saveAutoDownloadSettings();
         Preset preset;
         boolean enabled;
         if (type == 0) {
@@ -1406,7 +1084,6 @@ public class DownloadController extends BaseController implements NotificationCe
                                     typingTimes.put(dialogId, System.currentTimeMillis());
                                 }
                             } else {
-                                TLRPC.Document document = delayedMessage.obj.getDocument();
                                 if (lastTime == null || lastTime + 4000 < System.currentTimeMillis()) {
                                     if (delayedMessage.obj.isRoundVideo()) {
                                         getMessagesController().sendTyping(dialogId, topMessageId, 8, 0);
@@ -1489,8 +1166,8 @@ public class DownloadController extends BaseController implements NotificationCe
                         state.bindByteBuffer(1, data);
                         state.bindInteger(2, parentObject.getDocument().dc_id);
                         state.bindLong(3, parentObject.getDocument().id);
+                        state.bindLong(4, System.currentTimeMillis());
                         state.bindInteger(4, 0);
-                        state.bindLong(5, System.currentTimeMillis());
 
                         state.step();
                         state.dispose();
@@ -1536,7 +1213,38 @@ public class DownloadController extends BaseController implements NotificationCe
                     try {
                         String req = String.format(Locale.ENGLISH, "UPDATE downloading_documents SET state = 1, date = %d WHERE hash = %d AND id = %d", System.currentTimeMillis(), parentObject.getDocument().dc_id,  parentObject.getDocument().id);
                         getMessagesStorage().getDatabase().executeFast(req).stepThis().dispose();
-                        getMessagesStorage().getDatabase().executeFast("DELETE FROM downloading_documents WHERE state = 1 AND rowid NOT IN (SELECT rowid FROM downloading_documents WHERE state = 1 ORDER BY date DESC LIMIT 100)").stepThis().dispose();
+                        SQLiteCursor cursor = getMessagesStorage().getDatabase().queryFinalized("SELECT COUNT(*) FROM downloading_documents WHERE state = 1");
+                        int count = 0;
+                        if (cursor.next()) {
+                            count = cursor.intValue(0);
+                        }
+                        cursor.dispose();
+
+                        cursor = getMessagesStorage().getDatabase().queryFinalized("SELECT state FROM downloading_documents WHERE state = 1");
+                        cursor.next();
+                        cursor.dispose();
+
+                        int limitDownloadsDocuments = 100;
+                        if (count > limitDownloadsDocuments) {
+                            cursor = getMessagesStorage().getDatabase().queryFinalized("SELECT hash, id FROM downloading_documents WHERE state = 1 ORDER BY date ASC LIMIT " + (limitDownloadsDocuments - count));
+                            ArrayList<DownloadingDocumentEntry> entriesToRemove = new ArrayList<>();
+                            while (cursor.next()) {
+                                DownloadingDocumentEntry entry = new DownloadingDocumentEntry();
+                                entry.hash = cursor.intValue(0);
+                                entry.id = cursor.longValue(1);
+                                entriesToRemove.add(entry);
+                            }
+                            cursor.dispose();
+
+                            SQLitePreparedStatement state = getMessagesStorage().getDatabase().executeFast("DELETE FROM downloading_documents WHERE hash = ? AND id = ?");
+                            for (int i = 0; i < entriesToRemove.size(); i++) {
+                                state.requery();
+                                state.bindInteger(1, entriesToRemove.get(i).hash);
+                                state.bindLong(2, entriesToRemove.get(i).id);
+                                state.step();
+                            }
+                            state.dispose();
+                        }
                     } catch (Exception e) {
                         FileLog.e(e);
                     }
@@ -1586,12 +1294,9 @@ public class DownloadController extends BaseController implements NotificationCe
         });
     }
 
-    Runnable clearUnviewedDownloadsRunnale = new Runnable() {
-        @Override
-        public void run() {
-            clearUnviewedDownloads();
-            getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
-        }
+    Runnable clearUnviewedDownloadsRunnale = () -> {
+        clearUnviewedDownloads();
+        getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
     };
     private void putToUnviewedDownloads(MessageObject parentObject) {
         unviewedDownloads.put(parentObject.getId(), parentObject);
@@ -1617,13 +1322,17 @@ public class DownloadController extends BaseController implements NotificationCe
         return unviewedDownloads.size() > 0;
     }
 
+    private static class DownloadingDocumentEntry {
+        long id;
+        int hash;
+    }
+
     public void loadDownloadingFiles() {
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
             ArrayList<MessageObject> downloadingMessages = new ArrayList<>();
             ArrayList<MessageObject> recentlyDownloadedMessages = new ArrayList<>();
             ArrayList<MessageObject> newMessages = new ArrayList<>();
             try {
-                getMessagesStorage().getDatabase().executeFast("DELETE FROM downloading_documents WHERE state = 1 AND rowid NOT IN (SELECT rowid FROM downloading_documents WHERE state = 1 ORDER BY date DESC LIMIT 100)").stepThis().dispose();
                 SQLiteCursor cursor2 = getMessagesStorage().getDatabase().queryFinalized("SELECT data, state FROM downloading_documents ORDER BY date DESC");
                 while (cursor2.next()) {
                     NativeByteBuffer data = cursor2.byteBufferValue(0);
@@ -1706,7 +1415,6 @@ public class DownloadController extends BaseController implements NotificationCe
                 for (int j = 0; j < downloadingFiles.size(); j++) {
                     if (messageObjects.get(i).getId() == downloadingFiles.get(j).getId() && downloadingFiles.get(j).getDialogId() == messageObjects.get(i).getDialogId()) {
                         downloadingFiles.remove(j);
-                        found = true;
                         break;
                     }
                 }
@@ -1746,28 +1454,5 @@ public class DownloadController extends BaseController implements NotificationCe
             }
         }
         return false;
-    }
-
-    public boolean canPreloadStories() {
-        Preset preset;
-        int networkType = ApplicationLoader.getAutodownloadNetworkType();
-        if (networkType == StatsController.TYPE_WIFI) {
-            if (!wifiPreset.enabled) {
-                return false;
-            }
-            preset = getCurrentWiFiPreset();
-
-        } else if (networkType == StatsController.TYPE_ROAMING) {
-            if (!roamingPreset.enabled) {
-                return false;
-            }
-            preset = getCurrentRoamingPreset();
-        } else {
-            if (!mobilePreset.enabled) {
-                return false;
-            }
-            preset = getCurrentMobilePreset();
-        }
-        return preset.preloadStories;
     }
 }

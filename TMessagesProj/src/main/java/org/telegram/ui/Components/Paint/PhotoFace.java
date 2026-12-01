@@ -7,6 +7,7 @@ import com.google.android.gms.vision.face.Face;
 import com.google.android.gms.vision.face.Landmark;
 
 import org.telegram.ui.Components.Size;
+import org.telegram.ui.Components.Point;
 
 import java.util.List;
 
@@ -15,22 +16,22 @@ public class PhotoFace {
     private float width;
     private float angle;
 
-    private PointF foreheadPoint;
+    private Point foreheadPoint;
 
-    private PointF eyesCenterPoint;
+    private Point eyesCenterPoint;
     private float eyesDistance;
 
-    private PointF mouthPoint;
-    private PointF chinPoint;
+    private Point mouthPoint;
+    private Point chinPoint;
 
     public PhotoFace(Face face, Bitmap sourceBitmap, Size targetSize, boolean sideward) {
         List<Landmark> landmarks = face.getLandmarks();
 
-        PointF leftEyePoint = null;
-        PointF rightEyePoint = null;
+        Point leftEyePoint = null;
+        Point rightEyePoint = null;
 
-        PointF leftMouthPoint = null;
-        PointF rightMouthPoint = null;
+        Point leftMouthPoint = null;
+        Point rightMouthPoint = null;
 
         for (Landmark landmark : landmarks) {
             PointF point = landmark.getPosition();
@@ -60,13 +61,12 @@ public class PhotoFace {
 
         if (leftEyePoint != null && rightEyePoint != null) {
             if (leftEyePoint.x < rightEyePoint.x) {
-                PointF temp = leftEyePoint;
+                Point temp = leftEyePoint;
                 leftEyePoint = rightEyePoint;
                 rightEyePoint = temp;
             }
-            float x = 0.5f * leftEyePoint.x + 0.5f * rightEyePoint.x;
-            float y = 0.5f * leftEyePoint.y + 0.5f * rightEyePoint.y;
-            eyesCenterPoint = new PointF(x, y);
+            eyesCenterPoint = new Point(0.5f * leftEyePoint.x + 0.5f * rightEyePoint.x,
+                    0.5f * leftEyePoint.y + 0.5f * rightEyePoint.y);
             eyesDistance = (float)Math.hypot(rightEyePoint.x - leftEyePoint.x, rightEyePoint.y - leftEyePoint.y);
             angle = (float)Math.toDegrees(Math.PI + Math.atan2(rightEyePoint.y - leftEyePoint.y, rightEyePoint.x - leftEyePoint.x));
 
@@ -74,26 +74,23 @@ public class PhotoFace {
 
             float foreheadHeight = 0.8f * eyesDistance;
             float upAngle = (float)Math.toRadians(angle - 90);
-            float x1 = eyesCenterPoint.x + foreheadHeight * (float) Math.cos(upAngle);
-            float y1 = eyesCenterPoint.y + foreheadHeight * (float) Math.sin(upAngle);
-            foreheadPoint = new PointF(x1, y1);
+            foreheadPoint = new Point(eyesCenterPoint.x + foreheadHeight * (float)Math.cos(upAngle),
+                    eyesCenterPoint.y + foreheadHeight * (float)Math.sin(upAngle));
         }
 
         if (leftMouthPoint != null && rightMouthPoint != null) {
             if (leftMouthPoint.x < rightMouthPoint.x) {
-                PointF temp = leftMouthPoint;
+                Point temp = leftMouthPoint;
                 leftMouthPoint = rightMouthPoint;
                 rightMouthPoint = temp;
             }
-            float x = 0.5f * leftMouthPoint.x + 0.5f * rightMouthPoint.x;
-            float y = 0.5f * leftMouthPoint.y + 0.5f * rightMouthPoint.y;
-            mouthPoint = new PointF(x, y);
+            mouthPoint = new Point(0.5f * leftMouthPoint.x + 0.5f * rightMouthPoint.x,
+                    0.5f * leftMouthPoint.y + 0.5f * rightMouthPoint.y);
 
             float chinDepth = 0.7f * eyesDistance;
             float downAngle = (float)Math.toRadians(angle + 90);
-            float x1 = mouthPoint.x + chinDepth * (float) Math.cos(downAngle);
-            float y1 = mouthPoint.y + chinDepth * (float) Math.sin(downAngle);
-            chinPoint = new PointF(x1, y1);
+            chinPoint = new Point(mouthPoint.x + chinDepth * (float)Math.cos(downAngle),
+                    mouthPoint.y + chinDepth * (float)Math.sin(downAngle));
         }
     }
 
@@ -101,15 +98,13 @@ public class PhotoFace {
         return eyesCenterPoint != null;
     }
 
-    private PointF transposePoint(PointF point, Bitmap sourceBitmap, Size targetSize, boolean sideward) {
+    private Point transposePoint(PointF point, Bitmap sourceBitmap, Size targetSize, boolean sideward) {
         float bitmapW = sideward ? sourceBitmap.getHeight() : sourceBitmap.getWidth();
         float bitmapH = sideward ? sourceBitmap.getWidth() : sourceBitmap.getHeight();
-        float x = targetSize.width * point.x / bitmapW;
-        float y = targetSize.height * point.y / bitmapH;
-        return new PointF(x, y);
+        return new Point(targetSize.width * point.x / bitmapW, targetSize.height * point.y / bitmapH);
     }
 
-    public PointF getPointForAnchor(int anchor) {
+    public Point getPointForAnchor(int anchor) {
         switch (anchor) {
             case 0: {
                 return foreheadPoint;

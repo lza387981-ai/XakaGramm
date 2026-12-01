@@ -57,8 +57,7 @@ public class RoundStatusDrawable extends StatusDrawable {
             progressDirection = 1;
             progress = 0;
         }
-
-        invalidateLimited();
+        invalidateSelf();
     }
 
     public void start() {

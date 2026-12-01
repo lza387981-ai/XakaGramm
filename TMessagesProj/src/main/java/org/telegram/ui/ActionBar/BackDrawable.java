@@ -16,11 +16,7 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
 import android.view.animation.DecelerateInterpolator;
 
-import androidx.annotation.NonNull;
-import androidx.core.graphics.ColorUtils;
-
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.Utilities;
 
 public class BackDrawable extends Drawable {
 
@@ -39,10 +35,6 @@ public class BackDrawable extends Drawable {
     private float animationTime = 300.0f;
     private boolean rotated = true;
     private int arrowRotation;
-
-    public float getRotation() {
-        return finalRotation;
-    }
 
     public BackDrawable(boolean close) {
         super();
@@ -99,12 +91,12 @@ public class BackDrawable extends Drawable {
     }
 
     @Override
-    public void draw(@NonNull Canvas canvas) {
+    public void draw(Canvas canvas) {
         if (currentRotation != finalRotation) {
             if (lastFrameTime != 0) {
                 long dt = System.currentTimeMillis() - lastFrameTime;
 
-                currentAnimationTime += (int) dt;
+                currentAnimationTime += dt;
                 if (currentAnimationTime >= animationTime) {
                     currentRotation = finalRotation;
                 } else {
@@ -119,15 +111,18 @@ public class BackDrawable extends Drawable {
             invalidateSelf();
         }
 
-        paint.setColor(ColorUtils.blendARGB(color, rotatedColor, currentRotation));
+        int rD = rotated ? (int) ((Color.red(rotatedColor) - Color.red(color)) * currentRotation) : 0;
+        int rG = rotated ? (int) ((Color.green(rotatedColor) - Color.green(color)) * currentRotation) : 0;
+        int rB = rotated ? (int) ((Color.blue(rotatedColor) - Color.blue(color)) * currentRotation) : 0;
+        int c = Color.rgb(Color.red(color) + rD, Color.green(color) + rG, Color.blue(color) + rB);
+        paint.setColor(c);
 
         canvas.save();
-        canvas.translate(getIntrinsicWidth() / 2f, getIntrinsicHeight() / 2f);
+        canvas.translate(getIntrinsicWidth() / 2, getIntrinsicHeight() / 2);
         if (arrowRotation != 0) {
             canvas.rotate(arrowRotation);
         }
         float rotation = currentRotation;
-        canvas.translate(-AndroidUtilities.dp(0.66f)/* * (rotation)*/, 0);
         if (!alwaysClose) {
             canvas.rotate(currentRotation * (reverseAngle ? -225 : 135));
         } else {

@@ -28,15 +28,15 @@ public class ScamDrawable extends Drawable {
         super();
         currentType = type;
         textPaint.setTextSize(AndroidUtilities.dp(textSize));
-        textPaint.setTypeface(AndroidUtilities.bold());
+        textPaint.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(AndroidUtilities.dp(1));
 
         if (type == 0) {
-            text = LocaleController.getString(R.string.ScamMessage);
+            text = LocaleController.getString("ScamMessage", R.string.ScamMessage);
         } else {
-            text = LocaleController.getString(R.string.FakeMessage);
+            text = LocaleController.getString("FakeMessage", R.string.FakeMessage);
         }
         textWidth = (int) Math.ceil(textPaint.measureText(text));
     }
@@ -44,9 +44,9 @@ public class ScamDrawable extends Drawable {
     public void checkText() {
         String newText;
         if (currentType == 0) {
-            newText = LocaleController.getString(R.string.ScamMessage);
+            newText = LocaleController.getString("ScamMessage", R.string.ScamMessage);
         } else {
-            newText = LocaleController.getString(R.string.FakeMessage);
+            newText = LocaleController.getString("FakeMessage", R.string.FakeMessage);
         }
         if (!newText.equals(text)) {
             text = newText;

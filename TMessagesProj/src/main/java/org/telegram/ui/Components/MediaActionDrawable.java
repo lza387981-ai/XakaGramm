@@ -16,7 +16,6 @@ import android.text.TextPaint;
 import android.view.animation.DecelerateInterpolator;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.ActionBar.Theme;
 
 public class MediaActionDrawable extends Drawable {
@@ -39,9 +38,9 @@ public class MediaActionDrawable extends Drawable {
     public static final int ICON_UPDATE = 15;
 
     private TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    public Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint backPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    public Paint paint2 = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Paint paint2 = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint paint3 = new Paint(Paint.ANTI_ALIAS_FLAG);
     private RectF rect = new RectF();
     private ColorFilter colorFilter;
@@ -82,7 +81,7 @@ public class MediaActionDrawable extends Drawable {
 
     private MediaActionDrawableDelegate delegate;
 
-    private MessageDrawable messageDrawable;
+    private Theme.MessageDrawable messageDrawable;
     private LinearGradient gradientDrawable;
     private Matrix gradientMatrix;
     private boolean hasOverlayImage;
@@ -99,7 +98,7 @@ public class MediaActionDrawable extends Drawable {
 
         paint3.setColor(0xffffffff);
 
-        textPaint.setTypeface(AndroidUtilities.bold());
+        textPaint.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         textPaint.setTextSize(AndroidUtilities.dp(13));
         textPaint.setColor(0xffffffff);
 
@@ -244,7 +243,7 @@ public class MediaActionDrawable extends Drawable {
         return animatingTransition ? transitionProgress : 1.0f;
     }
 
-    public void setBackgroundDrawable(MessageDrawable drawable) {
+    public void setBackgroundDrawable(Theme.MessageDrawable drawable) {
         messageDrawable = drawable;
     }
 
@@ -274,7 +273,7 @@ public class MediaActionDrawable extends Drawable {
         }
     }
 
-    public void applyShaderMatrix(boolean path) {
+    private void applyShaderMatrix(boolean path) {
         if (messageDrawable != null && messageDrawable.hasGradient() && !hasOverlayImage) {
             android.graphics.Rect bounds = getBounds();
             Shader shader = messageDrawable.getGradientShader();

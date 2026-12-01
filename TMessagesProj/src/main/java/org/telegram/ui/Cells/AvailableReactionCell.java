@@ -15,22 +15,21 @@ import androidx.core.content.ContextCompat;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DocumentObject;
-import org.telegram.messenger.Emoji;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.CheckBox2;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Reactions.ReactionsUtils;
 import org.telegram.ui.Components.Switch;
+
+import com.exteragram.messenger.ExteraConfig;
 
 public class AvailableReactionCell extends FrameLayout {
     private SimpleTextView textView;
@@ -47,10 +46,9 @@ public class AvailableReactionCell extends FrameLayout {
         this.canLock = canLock;
 
         textView = new SimpleTextView(context);
-        NotificationCenter.listenEmojiLoading(textView);
-        ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText);
+        textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         textView.setTextSize(16);
-        textView.setTypeface(AndroidUtilities.bold());
+        textView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         textView.setMaxLines(1);
         textView.setMaxLines(1);
         textView.setGravity(LayoutHelper.getAbsoluteGravityStart() | Gravity.CENTER_VERTICAL);
@@ -69,7 +67,7 @@ public class AvailableReactionCell extends FrameLayout {
             addView(checkBox, LayoutHelper.createFrameRelatively(26, 26, Gravity.END | Gravity.CENTER_VERTICAL, 0, 0, 22, 0));
         } else {
             switchView = new Switch(context);
-            switchView.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_switchTrackBlueThumb, Theme.key_switchTrackBlueThumbChecked);
+            switchView.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
             addView(switchView, LayoutHelper.createFrameRelatively(37, 20, Gravity.END | Gravity.CENTER_VERTICAL, 0, 0, 22, 0));
         }
         overlaySelectorView = new View(context);
@@ -94,14 +92,14 @@ public class AvailableReactionCell extends FrameLayout {
             animated = true;
         }
         this.react = react;
-        textView.setText(Emoji.replaceEmoji(react.title, textView.getPaint().getFontMetricsInt(), false));
+        textView.setText(react.title);
         SvgHelper.SvgDrawable svgThumb = DocumentObject.getSvgThumb(react.static_icon, Theme.key_windowBackgroundGray, 1.0f);
         imageView.setImage(ImageLocation.getForDocument(react.activate_animation), ReactionsUtils.ACTIVATE_ANIMATION_FILTER, "tgs", svgThumb, react);
 
         locked = canLock && react.premium && !UserConfig.getInstance(currentAccount).isPremium();
         if (locked) {
             Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.other_lockedfolders2);
-            ThemeBind.drawableColorFilter(this, drawable, Theme.key_stickers_menu, PorterDuff.Mode.MULTIPLY);
+            drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_stickers_menu), PorterDuff.Mode.MULTIPLY));
             textView.setRightDrawable(drawable);
 
         } else {
@@ -145,6 +143,7 @@ public class AvailableReactionCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         float w = Theme.dividerPaint.getStrokeWidth();
         int l = 0, r = 0;
         int pad = AndroidUtilities.dp(81);
@@ -154,7 +153,7 @@ public class AvailableReactionCell extends FrameLayout {
             l = pad;
         }
 
-        canvas.drawLine(getPaddingLeft() + l, getHeight() - w, getWidth() - getPaddingRight() - r, getHeight() - w, Theme.dividerPaint);
+        if (!ExteraConfig.disableDividers) canvas.drawLine(getPaddingLeft() + l, getHeight() - w, getWidth() - getPaddingRight() - r, getHeight() - w, Theme.dividerPaint);
     }
 
     @Override

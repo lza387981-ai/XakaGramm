@@ -29,7 +29,6 @@ public class TypingDotsDrawable extends StatusDrawable {
     private long lastUpdateTime = 0;
     private boolean started = false;
     private DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
-    private boolean ignoreAnimationLocks;
 
     private Paint currentPaint;
 
@@ -37,10 +36,6 @@ public class TypingDotsDrawable extends StatusDrawable {
         if (createPaint) {
             currentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         }
-    }
-
-    public void setIgnoreAnimationLocks() {
-        this.ignoreAnimationLocks = true;
     }
 
     @Override
@@ -84,7 +79,7 @@ public class TypingDotsDrawable extends StatusDrawable {
             }
         }
 
-        invalidateLimited();
+        invalidateSelf();
     }
 
     public void start() {
@@ -106,7 +101,6 @@ public class TypingDotsDrawable extends StatusDrawable {
 
     @Override
     public void draw(Canvas canvas) {
-        int x = getBounds().left;
         int y;
         if (isChat) {
             y = AndroidUtilities.dp(8.5f) + getBounds().top;
@@ -121,24 +115,20 @@ public class TypingDotsDrawable extends StatusDrawable {
             paint = currentPaint;
         }
 
-        canvas.drawCircle(x + AndroidUtilities.dp(3), y, scales[0] * AndroidUtilities.density, paint);
-        canvas.drawCircle(x + AndroidUtilities.dp(9), y, scales[1] * AndroidUtilities.density, paint);
-        canvas.drawCircle(x + AndroidUtilities.dp(15), y, scales[2] * AndroidUtilities.density, paint);
+        canvas.drawCircle(AndroidUtilities.dp(3), y, scales[0] * AndroidUtilities.density, paint);
+        canvas.drawCircle(AndroidUtilities.dp(9), y, scales[1] * AndroidUtilities.density, paint);
+        canvas.drawCircle(AndroidUtilities.dp(15), y, scales[2] * AndroidUtilities.density, paint);
         checkUpdate();
     }
 
     private void checkUpdate() {
         if (started) {
-            if (!NotificationCenter.getInstance(currentAccount).isAnimationInProgress() || ignoreAnimationLocks) {
+            if (!NotificationCenter.getInstance(currentAccount).isAnimationInProgress()) {
                 update();
             } else {
                 AndroidUtilities.runOnUIThread(this::checkUpdate, 100);
             }
         }
-    }
-
-    public boolean isStarted() {
-        return started;
     }
 
     @Override
@@ -148,9 +138,7 @@ public class TypingDotsDrawable extends StatusDrawable {
 
     @Override
     public void setColorFilter(ColorFilter cf) {
-        if (currentPaint != null) {
-            currentPaint.setColorFilter(cf);
-        }
+
     }
 
     @Override

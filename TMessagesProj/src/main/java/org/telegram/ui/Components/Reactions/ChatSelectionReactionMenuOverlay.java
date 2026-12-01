@@ -1,7 +1,5 @@
 package org.telegram.ui.Components.Reactions;
 
-import static org.telegram.ui.ChatActivity.MODE_DEFAULT;
-
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -68,9 +66,7 @@ public class ChatSelectionReactionMenuOverlay extends FrameLayout {
 
     private void checkCreateReactionsLayout() {
         if (reactionsContainerLayout == null) {
-            final boolean tags = parentFragment.getUserConfig().getClientUserId() == parentFragment.getDialogId();
-
-            reactionsContainerLayout = new ReactionsContainerLayout(tags ? ReactionsContainerLayout.TYPE_TAGS : ReactionsContainerLayout.TYPE_DEFAULT, parentFragment, getContext(), parentFragment.getCurrentAccount(), parentFragment.getResourceProvider()) {
+            reactionsContainerLayout = new ReactionsContainerLayout(parentFragment, getContext(), parentFragment.getCurrentAccount(), parentFragment.getResourceProvider()) {
                 float enabledAlpha = 1f;
                 long lastUpdate;
 
@@ -114,7 +110,7 @@ public class ChatSelectionReactionMenuOverlay extends FrameLayout {
             reactionsContainerLayout.setDelegate(new ReactionsContainerLayout.ReactionsContainerDelegate() {
                 @Override
                 public void onReactionClicked(View view, ReactionsLayoutInBubble.VisibleReaction visibleReaction, boolean longpress, boolean addToRecent) {
-                    parentFragment.selectReaction(null, currentPrimaryObject, reactionsContainerLayout, view, 0, 0, visibleReaction, false, longpress, addToRecent, false);
+                    parentFragment.selectReaction(currentPrimaryObject, reactionsContainerLayout, view, 0, 0, visibleReaction, false, longpress, addToRecent);
                     AndroidUtilities.runOnUIThread(() -> {
                         if (reactionsContainerLayout != null) {
                             reactionsContainerLayout.dismissParent(true);
@@ -228,7 +224,7 @@ public class ChatSelectionReactionMenuOverlay extends FrameLayout {
                             reactionsContainerLayout.setVisibility(VISIBLE);
                             if (!messageSet) {
                                 messageSet = true;
-                                reactionsContainerLayout.setMessage(currentPrimaryObject, parentFragment.getCurrentChatInfo(), true);
+                                reactionsContainerLayout.setMessage(currentPrimaryObject, parentFragment.getCurrentChatInfo());
                             }
                         }
                     }
@@ -299,14 +295,7 @@ public class ChatSelectionReactionMenuOverlay extends FrameLayout {
     }
 
     private boolean isMessageTypeAllowed(MessageObject obj) {
-        if (obj != null && obj.messageOwner != null && obj.messageOwner.rich_message != null) return true;
-        return obj != null && !obj.needDrawBluredPreview() && (
-            MessageObject.isPhoto(obj.messageOwner) && MessageObject.getMedia(obj.messageOwner).webpage == null ||
-            obj.getDocument() != null && (
-                MessageObject.isVideoDocument(obj.getDocument()) ||
-                MessageObject.isGifDocument(obj.getDocument())
-            )
-        );
+        return MessageObject.isPhoto(obj.messageOwner) && MessageObject.getMedia(obj.messageOwner).webpage == null || obj.getDocument() != null && (MessageObject.isVideoDocument(obj.getDocument()) || MessageObject.isGifDocument(obj.getDocument()));
     }
 
     public void setSelectedMessages(List<MessageObject> messages) {
@@ -314,7 +303,7 @@ public class ChatSelectionReactionMenuOverlay extends FrameLayout {
 
         boolean visible = false;
 
-        if (parentFragment.getChatMode() == ChatActivity.MODE_SCHEDULED || parentFragment.getChatMode() == ChatActivity.MODE_QUICK_REPLIES || parentFragment.getChatMode() == ChatActivity.MODE_EDIT_BUSINESS_LINK || parentFragment.isReport() || parentFragment.isSecretChat() || parentFragment.getCurrentChatInfo() != null && parentFragment.getCurrentChatInfo().available_reactions instanceof TLRPC.TL_chatReactionsNone) {
+        if (parentFragment.isSecretChat() || parentFragment.getCurrentChatInfo() != null && parentFragment.getCurrentChatInfo().available_reactions instanceof TLRPC.TL_chatReactionsNone) {
             visible = false;
         } else if (!messages.isEmpty()) {
             visible = true;
@@ -347,21 +336,19 @@ public class ChatSelectionReactionMenuOverlay extends FrameLayout {
 
     private void animateVisible(boolean visible) {
         if (visible) {
-            setVisibility(VISIBLE);
-            post(() -> {
-                currentPrimaryObject = findPrimaryObject();
-                checkCreateReactionsLayout();
-                invalidatePosition(false);
+            currentPrimaryObject = findPrimaryObject();
+            checkCreateReactionsLayout();
+            invalidatePosition(false);
 
-                if (reactionsContainerLayout.isEnabled()) {
-                    messageSet = true;
-                    reactionsContainerLayout.setMessage(currentPrimaryObject, parentFragment.getCurrentChatInfo(), true);
-                    reactionsContainerLayout.startEnterAnimation(false);
-                } else {
-                    messageSet = false;
-                    reactionsContainerLayout.setTransitionProgress(1f);
-                }
-            });
+            setVisibility(VISIBLE);
+            if (reactionsContainerLayout.isEnabled()) {
+                messageSet = true;
+                reactionsContainerLayout.setMessage(currentPrimaryObject, parentFragment.getCurrentChatInfo());
+                reactionsContainerLayout.startEnterAnimation(false);
+            } else {
+                messageSet = false;
+                reactionsContainerLayout.setTransitionProgress(1f);
+            }
         } else {
             messageSet = false;
             ValueAnimator animator = ValueAnimator.ofFloat(1, 0).setDuration(150);
@@ -386,9 +373,9 @@ public class ChatSelectionReactionMenuOverlay extends FrameLayout {
         }
     }
 
-    public boolean onBackPressed(boolean invoked) {
+    public boolean onBackPressed() {
         if (reactionsContainerLayout != null && reactionsContainerLayout.getReactionsWindow() != null) {
-            if (invoked) reactionsContainerLayout.dismissWindow();
+            reactionsContainerLayout.dismissWindow();
             return false;
         }
         return true;

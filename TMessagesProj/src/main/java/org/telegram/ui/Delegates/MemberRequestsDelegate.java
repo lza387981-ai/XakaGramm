@@ -38,7 +38,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.math.MathUtils;
-import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -58,7 +57,6 @@ import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.AvatarPreviewPagerIndicator;
 import org.telegram.ui.Cells.MemberRequestCell;
 import org.telegram.ui.ChatActivity;
@@ -80,6 +78,8 @@ import org.telegram.ui.ProfileActivity;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import com.exteragram.messenger.ExteraConfig;
 
 public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener {
 
@@ -111,7 +111,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
     private Runnable searchRunnable;
     private int searchRequestId;
     private boolean isLoading;
-    private boolean hasMore = true;
+    private boolean hasMore;
     private boolean isSearchExpanded;
     private boolean isDataLoaded;
     private boolean isFirstLoading = true;
@@ -130,7 +130,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
     public FrameLayout getRootLayout() {
         if (rootLayout == null) {
             rootLayout = new FrameLayout(fragment.getParentActivity());
-            ThemeBind.backgroundColor(rootLayout, Theme.key_windowBackgroundGray, fragment.getResourceProvider());
+            rootLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray, fragment.getResourceProvider()));
 
             loadingView = getLoadingView();
             rootLayout.addView(loadingView, MATCH_PARENT, MATCH_PARENT);
@@ -144,25 +144,13 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             LinearLayoutManager layoutManager = new LinearLayoutManager(fragment.getParentActivity());
             recyclerView = new RecyclerListView(fragment.getParentActivity());
             recyclerView.setAdapter(adapter);
-            recyclerView.setSections();
             recyclerView.setLayoutManager(layoutManager);
             recyclerView.setOnItemClickListener(this::onItemClick);
             recyclerView.setOnScrollListener(listScrollListener);
-            ThemeBind.listSelectorColor(recyclerView, Theme.key_listSelector, fragment.getResourceProvider());
+            recyclerView.setSelectorDrawableColor(Theme.getColor(Theme.key_listSelector, fragment.getResourceProvider()));
             rootLayout.addView(recyclerView, MATCH_PARENT, MATCH_PARENT);
-
-            DefaultItemAnimator itemAnimator = new DefaultItemAnimator();
-            itemAnimator.setDurations(350);
-            itemAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-            itemAnimator.setDelayAnimations(false);
-            itemAnimator.setSupportsChangeAnimations(false);
-            recyclerView.setItemAnimator(itemAnimator);
         }
         return rootLayout;
-    }
-
-    public RecyclerListView getRecyclerView() {
-        return recyclerView;
     }
 
     public void setShowLastItemDivider(boolean showLastItemDivider) {
@@ -178,11 +166,10 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             loadingView = new FlickerLoadingView(fragment.getParentActivity(), fragment.getResourceProvider());
             loadingView.setAlpha(0f);
             if (isShowLastItemDivider) {
-                ThemeBind.backgroundColor(loadingView, Theme.key_windowBackgroundWhite, fragment.getResourceProvider());
+                loadingView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, fragment.getResourceProvider()));
             }
             loadingView.setColors(Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundGray, -1);
             loadingView.setViewType(FlickerLoadingView.MEMBER_REQUESTS_TYPE);
-            loadingView.setMemberRequestButton(isChannel);
         }
         return loadingView;
     }
@@ -190,8 +177,8 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
     public StickerEmptyView getEmptyView() {
         if (emptyView == null) {
             emptyView = new StickerEmptyView(fragment.getParentActivity(), null, StickerEmptyView.STICKER_TYPE_DONE, fragment.getResourceProvider());
-            emptyView.title.setText(isChannel ? LocaleController.getString(R.string.NoSubscribeRequests) : LocaleController.getString(R.string.NoMemberRequests));
-            emptyView.subtitle.setText(isChannel ? LocaleController.getString(R.string.NoSubscribeRequestsDescription) : LocaleController.getString(R.string.NoMemberRequestsDescription));
+            emptyView.title.setText(isChannel ? LocaleController.getString("NoSubscribeRequests", R.string.NoSubscribeRequests) : LocaleController.getString("NoMemberRequests", R.string.NoMemberRequests));
+            emptyView.subtitle.setText(isChannel ? LocaleController.getString("NoSubscribeRequestsDescription", R.string.NoSubscribeRequestsDescription) : LocaleController.getString("NoMemberRequestsDescription", R.string.NoMemberRequestsDescription));
             emptyView.setAnimateLayoutChange(true);
             emptyView.setVisibility(GONE);
         }
@@ -202,10 +189,10 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
         if (searchEmptyView == null) {
             searchEmptyView = new StickerEmptyView(fragment.getParentActivity(), null, StickerEmptyView.STICKER_TYPE_SEARCH, fragment.getResourceProvider());
             if (isShowLastItemDivider) {
-                ThemeBind.backgroundColor(searchEmptyView, Theme.key_windowBackgroundWhite, fragment.getResourceProvider());
+                searchEmptyView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, fragment.getResourceProvider()));
             }
-            searchEmptyView.title.setText(LocaleController.getString(R.string.NoResult));
-            searchEmptyView.subtitle.setText(LocaleController.getString(R.string.SearchEmptyViewFilteredSubtitle2));
+            searchEmptyView.title.setText(LocaleController.getString("NoResult", R.string.NoResult));
+            searchEmptyView.subtitle.setText(LocaleController.getString("SearchEmptyViewFilteredSubtitle2", R.string.SearchEmptyViewFilteredSubtitle2));
             searchEmptyView.setAnimateLayoutChange(true);
             searchEmptyView.setVisibility(GONE);
         }
@@ -270,9 +257,9 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
         }
     }
 
-    public boolean onBackPressed(boolean invoked) {
+    public boolean onBackPressed() {
         if (previewDialog != null) {
-            if (invoked) previewDialog.dismiss();
+            previewDialog.dismiss();
             return false;
         } else {
             return true;
@@ -338,19 +325,20 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
         final boolean needShowLoading = isNeedShowLoading;
         AndroidUtilities.runOnUIThread(() -> {
             final boolean isEmptyQuery = TextUtils.isEmpty(query);
+            final boolean isEmptyOffset = currentImporters.isEmpty() || isFirstLoading;
             final String lastQuery = query;
 
             isLoading = true;
             isFirstLoading = false;
 
-            TLRPC.TL_chatInviteImporter lastInvitedUser = isEmptyQuery && !currentImporters.isEmpty()
-                    ? currentImporters.get(currentImporters.size() - 1)
-                    : null;
-            final boolean isEmptyOffset = lastInvitedUser == null;
-            final Runnable showLoadingRunnable = isEmptyQuery && isEmptyOffset && needShowLoading ? () -> setViewVisible(loadingView, true, true) : null;
+            final Runnable showLoadingRunnable = isEmptyQuery && needShowLoading ? () -> setViewVisible(loadingView, true, true) : null;
             if (isEmptyQuery) {
                 AndroidUtilities.runOnUIThread(showLoadingRunnable, 300);
             }
+
+            TLRPC.TL_chatInviteImporter lastInvitedUser = !isEmptyQuery && !currentImporters.isEmpty()
+                    ? currentImporters.get(currentImporters.size() - 1)
+                    : null;
             searchRequestId = controller.getImporters(chatId, lastQuery, lastInvitedUser, users, (response, error) -> {
                 AndroidUtilities.runOnUIThread(() -> {
                     isLoading = false;
@@ -373,7 +361,6 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
     }
 
     private void onImportersLoaded(TLRPC.TL_messages_chatInviteImporters importers, String lastQuery, boolean isEmptyOffset, boolean fromCache) {
-        boolean hadMore = !currentImporters.isEmpty() && hasMore;
         for (int i = 0; i < importers.users.size(); ++i) {
             TLRPC.User user = importers.users.get(i);
             users.put(user.id, user);
@@ -381,19 +368,10 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
         if (isEmptyOffset) {
             adapter.setItems(importers.importers);
         } else {
-            boolean moveMore = importers.importers.size() > 0 && currentImporters.size() + importers.importers.size() < importers.count; // last loading cell should be reappeared, instead of a move forward
-            if (moveMore) {
-                adapter.notifyItemRemoved((isShowLastItemDivider ? 0 : 1) + currentImporters.size());
-            }
             adapter.appendItems(importers.importers);
-            if (moveMore) {
-                adapter.notifyItemInserted((isShowLastItemDivider ? 0 : 1) + currentImporters.size());
-            }
         }
         if (TextUtils.isEmpty(lastQuery)) {
-            if (isEmptyOffset) {
-                allImporters.clear();
-            }
+            allImporters.clear();
             allImporters.addAll(importers.importers);
             if (showSearchMenu) {
                 fragment.getActionBar().createMenu().getItem(MemberRequestsActivity.searchMenuItem).setVisibility(allImporters.isEmpty() ? GONE : VISIBLE);
@@ -401,13 +379,6 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
         }
         onImportersChanged(lastQuery, fromCache, false);
         hasMore = currentImporters.size() < importers.count;
-        if (hadMore != (!currentImporters.isEmpty() && hasMore)) {
-            if (hasMore) {
-                adapter.notifyItemInserted(adapter.getItemCount() - 1);
-            } else {
-                adapter.notifyItemRemoved(adapter.getItemCount());
-            }
-        }
     }
 
     @Override
@@ -501,7 +472,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
                     onImportersChanged(query, false, true);
                     if (isApproved) {
                         Bulletin.MultiLineLayout layout = new Bulletin.MultiLineLayout(fragment.getParentActivity(), fragment.getResourceProvider());
-                        layout.imageView.setRoundRadius(AndroidUtilities.dp(15));
+                        layout.imageView.setRoundRadius(ExteraConfig.getAvatarCorners(32));
                         layout.imageView.setForUserOrChat(user, new AvatarDrawable(user));
                         String userName = UserObject.getFirstName(user);
                         String message = isChannel
@@ -509,7 +480,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
                                 : LocaleController.formatString("HasBeenAddedToGroup", R.string.HasBeenAddedToGroup, userName);
                         SpannableStringBuilder stringBuilder = new SpannableStringBuilder(message);
                         int start = message.indexOf(userName);
-                        stringBuilder.setSpan(new TypefaceSpan(AndroidUtilities.bold()), start, start + userName.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+                        stringBuilder.setSpan(new TypefaceSpan(AndroidUtilities.getTypeface("fonts/rmedium.ttf")), start, start + userName.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
                         layout.textView.setText(stringBuilder);
                         if (allImporters.isEmpty()) {
                             Bulletin.make(fragment, layout, Bulletin.DURATION_LONG).show();
@@ -556,8 +527,6 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
         }
     }
 
-    private final Runnable loadMembersRunnable = () -> loadMembers();
-
     private final RecyclerView.OnScrollListener listScrollListener = new RecyclerView.OnScrollListener() {
         @Override
         public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
@@ -565,8 +534,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             if (hasMore && !isLoading && layoutManager != null) {
                 int lastPosition = layoutManager.findLastVisibleItemPosition();
                 if (adapter.getItemCount() - lastPosition < 10) {
-                    AndroidUtilities.cancelRunOnUIThread(loadMembersRunnable);
-                    AndroidUtilities.runOnUIThread(loadMembersRunnable);
+                    loadMembers();
                 }
             }
         }
@@ -583,10 +551,12 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
                 default:
                 case 0:
                     MemberRequestCell cell = new MemberRequestCell(parent.getContext(), MemberRequestsDelegate.this, isChannel);
+                    cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, fragment.getResourceProvider()));
                     view = cell;
                     break;
                 case 1:
                     view = new View(parent.getContext());
+                    view.setBackground(Theme.getThemedDrawableByKey(parent.getContext(), R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                     break;
                 case 2:
                     view = new View(parent.getContext()) {
@@ -595,31 +565,9 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
                             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(52), MeasureSpec.EXACTLY));
                         }
                     };
-                    view.setTag(RecyclerListView.TAG_NOT_SECTION);
                     break;
                 case 3:
                     view = new View(parent.getContext());
-                    break;
-                case 4:
-                    FlickerLoadingView loadingView = new FlickerLoadingView(fragment.getParentActivity(), fragment.getResourceProvider()) {
-                        @Override
-                        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                            setMeasuredDimension(
-                                    MeasureSpec.getSize(widthMeasureSpec),
-                                    AndroidUtilities.dp(2 * 52)
-                            );
-                        }
-                    };
-                    if (isShowLastItemDivider) {
-                        ThemeBind.backgroundColor(loadingView, Theme.key_windowBackgroundWhite, fragment.getResourceProvider());
-                    }
-                    loadingView.setColors(Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundGray, -1);
-                    loadingView.setViewType(FlickerLoadingView.MEMBER_REQUESTS_TYPE);
-                    loadingView.setMemberRequestButton(isChannel);
-                    loadingView.setIsSingleCell(true);
-                    loadingView.setItemsCount(1);
-                    loadingView.setTag(RecyclerListView.TAG_NOT_SECTION);
-                    view = loadingView;
                     break;
             }
             return new RecyclerListView.Holder(view);
@@ -630,7 +578,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             if (holder.getItemViewType() == 0) {
                 MemberRequestCell cell = (MemberRequestCell) holder.itemView;
                 position -= extraFirstHolders();
-                cell.setData(users, currentImporters.get(position), position != currentImporters.size() - 1 || hasMore);
+                cell.setData(users, currentImporters.get(position), position != currentImporters.size() - 1);
             } else if (holder.getItemViewType() == 2) {
                 holder.itemView.requestLayout();
             }
@@ -648,17 +596,22 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
 
         @Override
         public int getItemViewType(int position) {
-            if (position == 0 && !isShowLastItemDivider) {
-                return 2;
-            } else if (position == getItemCount() - 1 && extraLastHolders() > 0) {
-                return 4;
+            if (isShowLastItemDivider) {
+                if (position == currentImporters.size() && !currentImporters.isEmpty()) {
+                    return 1;
+                }
+            } else {
+                if (position == 0) {
+                    return 2;
+                } else if (position == getItemCount() - 1) {
+                    return 3;
+                }
             }
             return 0;
         }
 
         @SuppressLint("NotifyDataSetChanged")
         public void setItems(List<TLRPC.TL_chatInviteImporter> newItems) {
-            boolean fromEmptyArray = currentImporters.isEmpty();
             for (int i = 0; i < newItems.size(); ++i) {
                 long id = newItems.get(i).user_id;
                 for (int j = i + 1; j < newItems.size(); ++j) {
@@ -672,11 +625,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             }
             currentImporters.clear();
             currentImporters.addAll(newItems);
-            if (fromEmptyArray) {
-                notifyItemRangeInserted((isShowLastItemDivider ? 0 : 1), currentImporters.size());
-            } else {
-                notifyDataSetChanged();
-            }
+            notifyDataSetChanged();
         }
 
         public void appendItems(List<TLRPC.TL_chatInviteImporter> newItems) {
@@ -692,7 +641,10 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
                 }
             }
             currentImporters.addAll(newItems);
-            notifyItemRangeInserted((isShowLastItemDivider ? 0 : 1) + currentImporters.size() - newItems.size(), newItems.size());
+            if (currentImporters.size() > newItems.size()) {
+                notifyItemChanged(currentImporters.size() - newItems.size() - 1);
+            }
+            notifyItemRangeInserted(currentImporters.size() - newItems.size(), newItems.size());
         }
 
         public void removeItem(TLRPC.TL_chatInviteImporter item) {
@@ -717,10 +669,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
         }
 
         private int extraLastHolders() {
-            if (!currentImporters.isEmpty() && hasMore) {
-                return 1;
-            }
-            return 0;
+            return isShowLastItemDivider && currentImporters.isEmpty() ? 0 : 1;
         }
     }
 
@@ -748,7 +697,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             contentView.setVisibility(INVISIBLE);
 
             int backgroundColor = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, fragment.getResourceProvider());
-            ThemeBind.drawableColorFilter(contentView, pagerShadowDrawable, Theme.key_actionBarDefaultSubmenuBackground, fragment.getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+            pagerShadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
             pagerShadowDrawable.setCallback(contentView);
             android.graphics.Rect paddingRect = new android.graphics.Rect();
             pagerShadowDrawable.getPadding(paddingRect);
@@ -756,7 +705,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             shadowPaddingLeft = paddingRect.left;
 
             popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(context, resourcesProvider);
-            ThemeBind.backgroundColor(popupLayout, Theme.key_actionBarDefaultSubmenuBackground, fragment.getResourceProvider());
+            popupLayout.setBackgroundColor(backgroundColor);
             contentView.addView(popupLayout);
 
             pagerIndicator = new AvatarPreviewPagerIndicator(getContext()) {
@@ -776,19 +725,19 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             contentView.addView(pagerIndicator);
 
             nameText.setMaxLines(1);
-            ThemeBind.textColor(nameText, Theme.key_windowBackgroundWhiteBlackText, fragment.getResourceProvider());
+            nameText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, fragment.getResourceProvider()));
             nameText.setTextSize(16);
-            nameText.setTypeface(AndroidUtilities.bold());
+            nameText.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             contentView.addView(nameText);
 
-            ThemeBind.textColor(bioText, Theme.key_windowBackgroundWhiteGrayText, fragment.getResourceProvider());
+            bioText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, fragment.getResourceProvider()));
             bioText.setTextSize(14);
             contentView.addView(bioText);
 
-            ActionBarMenuSubItem addCell = new ActionBarMenuSubItem(context, true, false, resourcesProvider);
-            addCell.setColorKeys(Theme.key_actionBarDefaultSubmenuItem, Theme.key_actionBarDefaultSubmenuItemIcon);
-            addCell.setSelectorColorKey(Theme.key_dialogButtonSelector, 1f);
-            addCell.setTextAndIcon(isChannel ? LocaleController.getString(R.string.AddToChannel) : LocaleController.getString(R.string.AddToGroup), R.drawable.msg_requests);
+            ActionBarMenuSubItem addCell = new ActionBarMenuSubItem(context, true, false);
+            addCell.setColors(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon, resourcesProvider));
+            addCell.setSelectorColor(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider));
+            addCell.setTextAndIcon(isChannel ? LocaleController.getString("AddToChannel", R.string.AddToChannel) : LocaleController.getString("AddToGroup", R.string.AddToGroup), R.drawable.msg_requests);
             addCell.setOnClickListener((v) -> {
                 if (importer != null) {
                     onAddClicked(importer);
@@ -797,10 +746,10 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             });
             popupLayout.addView(addCell);
 
-            ActionBarMenuSubItem sendMsgCell = new ActionBarMenuSubItem(context, false, false, resourcesProvider);
-            sendMsgCell.setColorKeys(Theme.key_actionBarDefaultSubmenuItem, Theme.key_actionBarDefaultSubmenuItemIcon);
-            sendMsgCell.setSelectorColorKey(Theme.key_dialogButtonSelector, 1f);
-            sendMsgCell.setTextAndIcon(LocaleController.getString(R.string.SendMessage), R.drawable.msg_msgbubble3);
+            ActionBarMenuSubItem sendMsgCell = new ActionBarMenuSubItem(context, false, false);
+            sendMsgCell.setColors(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon, resourcesProvider));
+            sendMsgCell.setSelectorColor(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider));
+            sendMsgCell.setTextAndIcon(LocaleController.getString("SendMessage", R.string.SendMessage), R.drawable.msg_msgbubble3);
             sendMsgCell.setOnClickListener((v) -> {
                 if (importer != null) {
                     isNeedRestoreList = true;
@@ -814,10 +763,10 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             });
             popupLayout.addView(sendMsgCell);
 
-            ActionBarMenuSubItem dismissCell = new ActionBarMenuSubItem(context, false, true, resourcesProvider);
-            dismissCell.setColorKeys(Theme.key_text_RedBold, Theme.key_text_RedRegular);
-            dismissCell.setSelectorColorKey(Theme.key_dialogButtonSelector, 1f);
-            dismissCell.setTextAndIcon(LocaleController.getString(R.string.DismissRequest), R.drawable.msg_remove);
+            ActionBarMenuSubItem dismissCell = new ActionBarMenuSubItem(context, false, true);
+            dismissCell.setColors(Theme.getColor(Theme.key_text_RedBold, resourcesProvider), Theme.getColor(Theme.key_text_RedRegular, resourcesProvider));
+            dismissCell.setSelectorColor(Theme.getColor(Theme.key_dialogButtonSelector, resourcesProvider));
+            dismissCell.setTextAndIcon(LocaleController.getString("DismissRequest", R.string.DismissRequest), R.drawable.msg_remove);
             dismissCell.setOnClickListener((v) -> {
                 if (importer != null) {
                     onDismissClicked(importer);
@@ -839,11 +788,9 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             params.dimAmount = 0;
             params.flags &= ~WindowManager.LayoutParams.FLAG_DIM_BEHIND;
             params.gravity = Gravity.TOP | Gravity.LEFT;
-            if (Build.VERSION.SDK_INT >= 21) {
-                params.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
-                        WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR |
-                        WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
-            }
+            params.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
+                    WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR |
+                    WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
             if (Build.VERSION.SDK_INT >= 28) {
                 params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             }
@@ -857,8 +804,8 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
             final ImageLocation imageLocation;
             final ImageLocation thumbLocation;
             TLRPC.User currentUser = MessagesController.getInstance(currentAccount).getUser(importer.user_id);
-            imageLocation = ImageLocation.getForUserOrChat(currentAccount, currentUser, ImageLocation.TYPE_BIG);
-            thumbLocation = ImageLocation.getForUserOrChat(currentAccount, currentUser, ImageLocation.TYPE_SMALL);
+            imageLocation = ImageLocation.getForUserOrChat(currentUser, ImageLocation.TYPE_BIG);
+            thumbLocation = ImageLocation.getForUserOrChat(currentUser, ImageLocation.TYPE_SMALL);
             final TLRPC.UserFull userFull = MessagesController.getInstance(currentAccount).getUserFull(importer.user_id);
             if (userFull == null) {
                 MessagesController.getInstance(currentAccount).loadUserInfo(currentUser, false, 0);
@@ -968,7 +915,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
 
         private void updateBackgroundBitmap() {
             int oldAlpha = 255;
-            if (backgroundDrawable != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            if (backgroundDrawable != null) {
                 oldAlpha = backgroundDrawable.getAlpha();
             }
             backgroundDrawable = new BitmapDrawable(getContext().getResources(), getBlurredBitmap());

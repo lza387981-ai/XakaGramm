@@ -35,6 +35,8 @@ import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.exteragram.messenger.ExteraConfig;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.LocaleController;
@@ -45,7 +47,6 @@ import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.PremiumPreviewFragment;
 
@@ -59,15 +60,14 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
     private final static int SHADOW_DURATION = 150;
     private final static float SCALE_START = 0.25f;
 
-//    public View dimView;
+    public View dimView;
     public LinearLayout recyclerContainer;
     public TextView headerText;
 
     protected boolean runningCustomSprings;
 
-    private TLRPC.Peer defPeer;
+    private TLRPC.ChatFull chatFull;
     private TLRPC.TL_channels_sendAsPeers sendAsPeers;
-    private final int currentAccount;
 
     private FrameLayout scrimPopupContainerLayout;
     private View headerShadow;
@@ -89,21 +89,11 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
     private List<Bulletin> bulletins = new ArrayList<>();
 
     @SuppressLint("WrongConstant")
-    public SenderSelectPopup(
-        Context context,
-        ChatActivity parentFragment,
-        MessagesController messagesController,
-        boolean isChannel,
-        TLRPC.Peer defPeer,
-        TLRPC.TL_channels_sendAsPeers sendAsPeers,
-        OnSelectCallback selectCallback,
-        Theme.ResourcesProvider resourcesProvider
-    ) {
+    public SenderSelectPopup(Context context, ChatActivity parentFragment, MessagesController messagesController, TLRPC.ChatFull chatFull, TLRPC.TL_channels_sendAsPeers sendAsPeers, OnSelectCallback selectCallback) {
         super(context);
 
-        this.defPeer = defPeer;
+        this.chatFull = chatFull;
         this.sendAsPeers = sendAsPeers;
-        this.currentAccount = parentFragment == null ? UserConfig.selectedAccount : parentFragment.getCurrentAccount();
 
         scrimPopupContainerLayout = new BackButtonFrameLayout(context);
         scrimPopupContainerLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
@@ -114,19 +104,19 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
 
         setBackgroundDrawable(null);
 
-        Drawable shadowDrawable = ContextCompat.getDrawable(context, R.drawable.popup_fixed_alert4).mutate();
-        ThemeBind.drawableColorFilter(scrimPopupContainerLayout, shadowDrawable, Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        Drawable shadowDrawable = ContextCompat.getDrawable(context, R.drawable.popup_fixed_alert).mutate();
+        shadowDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground), PorterDuff.Mode.MULTIPLY));
         scrimPopupContainerLayout.setBackground(shadowDrawable);
 
         Rect padding = new Rect();
         shadowDrawable.getPadding(padding);
         scrimPopupContainerLayout.setPadding(padding.left, padding.top, padding.right, padding.bottom);
 
-//        dimView = new View(context);
-//        dimView.setBackgroundColor(0x33000000);
+        dimView = new View(context);
+        dimView.setBackgroundColor(0x33000000);
 
         int maxHeight = AndroidUtilities.dp(450);
-        int maxWidth = (int) ((parentFragment == null ? AndroidUtilities.displaySize.x : parentFragment.contentView.getWidth()) * 0.75f);
+        int maxWidth = (int) (parentFragment.contentView.getWidth() * 0.75f);
         recyclerContainer = new LinearLayout(context) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -140,10 +130,10 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
         };
         recyclerContainer.setOrientation(LinearLayout.VERTICAL);
         headerText = new TextView(context);
-        ThemeBind.textColor(headerText, Theme.key_dialogTextBlue, resourcesProvider);
+        headerText.setTextColor(Theme.getColor(Theme.key_dialogTextBlue));
         headerText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        headerText.setText(LocaleController.getString(R.string.SendMessageAsTitle));
-        headerText.setTypeface(AndroidUtilities.bold(), Typeface.BOLD);
+        headerText.setText(LocaleController.getString("SendMessageAsTitle", R.string.SendMessageAsTitle));
+        headerText.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         int dp = AndroidUtilities.dp(18);
         headerText.setPadding(dp, AndroidUtilities.dp(12), dp, AndroidUtilities.dp(12));
         recyclerContainer.addView(headerText);
@@ -164,7 +154,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
             @NonNull
             @Override
             public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-                return new RecyclerListView.Holder(new SenderView(parent.getContext(), resourcesProvider));
+                return new RecyclerListView.Holder(new SenderView(parent.getContext()));
             }
 
             @Override
@@ -201,15 +191,15 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
                         senderView.subtitle.setText(LocaleController.formatPluralString(ChatObject.isChannel(chat) && !chat.megagroup ? "Subscribers" : "Members", chat.participants_count));
                         senderView.avatar.setAvatar(chat);
                     }
-                    senderView.avatar.setSelected(defPeer != null ? defPeer.channel_id == peer.channel_id : position == 0, false);
+                    senderView.avatar.setSelected(chatFull.default_send_as != null ? chatFull.default_send_as.channel_id == peer.channel_id : position == 0, false);
                 } else {
                     TLRPC.User user = messagesController.getUser(peerId);
                     if (user != null) {
                         senderView.title.setText(UserObject.getUserName(user));
-                        senderView.subtitle.setText(LocaleController.getString(R.string.VoipGroupPersonalAccount));
+                        senderView.subtitle.setText(LocaleController.getString("VoipGroupPersonalAccount", R.string.VoipGroupPersonalAccount));
                         senderView.avatar.setAvatar(user);
                     }
-                    senderView.avatar.setSelected(defPeer != null ? defPeer.user_id == peer.user_id : position == 0, false);
+                    senderView.avatar.setSelected(chatFull.default_send_as != null ? chatFull.default_send_as.user_id == peer.user_id : position == 0, false);
                 }
             }
 
@@ -278,36 +268,31 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
                     params.width = params.height = WindowManager.LayoutParams.MATCH_PARENT;
                     params.format = PixelFormat.TRANSLUCENT;
                     params.type = WindowManager.LayoutParams.LAST_APPLICATION_WINDOW;
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        params.flags |= WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
-                    }
+                    params.flags |= WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
                     }
-                    AndroidUtilities.setPreferredMaxRefreshRate(windowManager, bulletinContainer, params);
                     windowManager.addView(bulletinContainer, params);
                 }
 
-                if (parentFragment != null) {
-                    Bulletin bulletin = Bulletin.make(bulletinContainer, new SelectSendAsPremiumHintBulletinLayout(context, parentFragment.themeDelegate, isChannel, () -> {
-                        if (parentFragment != null) {
-                            parentFragment.presentFragment(new PremiumPreviewFragment("select_sender"));
-                            dismiss();
-                        }
-                    }), Bulletin.DURATION_SHORT);
-                    bulletin.getLayout().addCallback(new Bulletin.Layout.Callback() {
-                        @Override
-                        public void onShow(@NonNull Bulletin.Layout layout) {
-                            bulletins.add(bulletin);
-                        }
+                Bulletin bulletin = Bulletin.make(bulletinContainer, new SelectSendAsPremiumHintBulletinLayout(context, parentFragment.themeDelegate, ()->{
+                    if (parentFragment != null) {
+                        parentFragment.presentFragment(new PremiumPreviewFragment("select_sender"));
+                        dismiss();
+                    }
+                }), Bulletin.DURATION_SHORT);
+                bulletin.getLayout().addCallback(new Bulletin.Layout.Callback() {
+                    @Override
+                    public void onShow(@NonNull Bulletin.Layout layout) {
+                        bulletins.add(bulletin);
+                    }
 
-                        @Override
-                        public void onHide(@NonNull Bulletin.Layout layout) {
-                            bulletins.remove(bulletin);
-                        }
-                    });
-                    bulletin.show();
-                }
+                    @Override
+                    public void onHide(@NonNull Bulletin.Layout layout) {
+                        bulletins.remove(bulletin);
+                    }
+                });
+                bulletin.show();
 
                 AndroidUtilities.runOnUIThread(bulletinHideCallback = () -> windowManager.removeView(bulletinContainer), Bulletin.DURATION_SHORT + 1000);
                 return;
@@ -374,6 +359,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
         recyclerContainer.setPivotY(0);
 
         List<TLRPC.TL_sendAsPeer> peers = sendAsPeers.peers;
+        TLRPC.Peer defPeer = chatFull.default_send_as != null ? chatFull.default_send_as : null;
         if (defPeer != null) {
             int itemHeight = AndroidUtilities.dp(14 + AVATAR_SIZE_DP);
             int totalRecyclerHeight = peers.size() * itemHeight;
@@ -400,7 +386,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
         scrimPopupContainerLayout.setScaleY(SCALE_START);
         recyclerContainer.setAlpha(SCALE_START);
 
-//        dimView.setAlpha(0);
+        dimView.setAlpha(0);
 
         List<SpringAnimation> newSpringAnimations = Arrays.asList(
                 new SpringAnimation(scrimPopupContainerLayout, DynamicAnimation.SCALE_X)
@@ -420,11 +406,11 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
                 new SpringAnimation(recyclerContainer, DynamicAnimation.ALPHA)
                         .setSpring(new SpringForce(1f)
                                 .setStiffness(SPRING_STIFFNESS)
+                                .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY)),
+                new SpringAnimation(dimView, DynamicAnimation.ALPHA)
+                        .setSpring(new SpringForce(1f)
+                                .setStiffness(SPRING_STIFFNESS)
                                 .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY))
-//                new SpringAnimation(dimView, DynamicAnimation.ALPHA)
-//                        .setSpring(new SpringForce(1f)
-//                                .setStiffness(SPRING_STIFFNESS)
-//                                .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY))
         );
 
         for (SpringAnimation animation : newSpringAnimations) {
@@ -453,7 +439,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
         scrimPopupContainerLayout.setScaleX(1);
         scrimPopupContainerLayout.setScaleY(1);
         recyclerContainer.setAlpha(1);
-//        dimView.setAlpha(1);
+        dimView.setAlpha(1);
 
         List<SpringAnimation> newSpringAnimations = new ArrayList<>();
         newSpringAnimations.addAll(Arrays.asList(
@@ -474,29 +460,22 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
                 new SpringAnimation(recyclerContainer, DynamicAnimation.ALPHA)
                         .setSpring(new SpringForce(SCALE_START)
                                 .setStiffness(SPRING_STIFFNESS)
+                                .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY)),
+                new SpringAnimation(dimView, DynamicAnimation.ALPHA)
+                        .setSpring(new SpringForce(0f)
+                                .setStiffness(SPRING_STIFFNESS)
                                 .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY))
-//                new SpringAnimation(dimView, DynamicAnimation.ALPHA)
-//                        .setSpring(new SpringForce(0f)
-//                                .setStiffness(SPRING_STIFFNESS)
-//                                .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY))
-//                        .addEndListener((animation, canceled, value, velocity) -> {
-//                            if (dimView.getParent() != null) {
-//                                ((ViewGroup)dimView.getParent()).removeView(dimView);
-//                            }
-//                            dismiss();
-//                        })
+                        .addEndListener((animation, canceled, value, velocity) -> {
+                            if (dimView.getParent() != null) {
+                                ((ViewGroup)dimView.getParent()).removeView(dimView);
+                            }
+                            dismiss();
+                        })
         ));
-        for (int i = 0; i < animations.length; ++i) {
-            if (animations[i] != null) {
-                newSpringAnimations.add(animations[i]);
-            }
-        }
+        newSpringAnimations.addAll(Arrays.asList(animations));
 
         runningCustomSprings = animations.length > 0;
-        newSpringAnimations.get(0).addEndListener((animation, canceled, value, velocity) -> {
-            runningCustomSprings = false;
-            dismiss();
-        });
+        newSpringAnimations.get(0).addEndListener((animation, canceled, value, velocity) -> runningCustomSprings = false);
         for (SpringAnimation springAnimation : newSpringAnimations) {
             springAnimations.add(springAnimation);
             springAnimation.addEndListener((animation, canceled, value, velocity) -> {
@@ -514,7 +493,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
         public final TextView title;
         public final TextView subtitle;
 
-        public SenderView(Context context, Theme.ResourcesProvider resourcesProvider) {
+        public SenderView(Context context) {
             super(context);
             setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             setOrientation(HORIZONTAL);
@@ -524,6 +503,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
             setPadding(padding, padding / 2, padding, padding / 2);
 
             avatar = new SimpleAvatarView(context);
+            avatar.setAvatarCorners(ExteraConfig.getAvatarCorners(AVATAR_SIZE_DP));
             addView(avatar, LayoutHelper.createFrame(AVATAR_SIZE_DP, AVATAR_SIZE_DP));
 
             LinearLayout textRow = new LinearLayout(context);
@@ -531,14 +511,15 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
             addView(textRow, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, 12, 0, 0, 0));
 
             title = new TextView(context);
-            ThemeBind.textColor(title, Theme.key_actionBarDefaultSubmenuItem, resourcesProvider);
+            title.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem));
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             title.setTag(this.title);
             title.setMaxLines(1);
+            title.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
             textRow.addView(title);
 
             subtitle = new TextView(context);
-            ThemeBind.textColor(subtitle, ThemeBind.alpha(Theme.key_actionBarDefaultSubmenuItem, 0x66), resourcesProvider);
+            subtitle.setTextColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem), 0x66));
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             subtitle.setTag(this.subtitle);
             subtitle.setMaxLines(1);

@@ -12,7 +12,6 @@ import android.text.Layout;
 import android.text.SpannableStringBuilder;
 import android.text.StaticLayout;
 import android.text.TextPaint;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.animation.OvershootInterpolator;
@@ -83,11 +82,9 @@ public class CounterView extends View {
         public boolean addServiceGradient;
 
         int currentCount;
-        CharSequence currentText;
         private boolean countAnimationIncrement;
         private ValueAnimator countAnimator;
         public float countChangeProgress = 1f;
-        private float countLayoutWidth;
         private StaticLayout countLayout;
         private StaticLayout countOldLayout;
         private StaticLayout countAnimationStableLayout;
@@ -131,7 +128,7 @@ public class CounterView extends View {
                 circlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 circlePaint.setColor(Color.BLACK);
             }
-            textPaint.setTypeface(AndroidUtilities.bold());
+            textPaint.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             textPaint.setTextSize(AndroidUtilities.dp(13));
         }
 
@@ -175,15 +172,7 @@ public class CounterView extends View {
         }
 
         public void setCount(int count, boolean animated) {
-            setText(getStringOfCCount(count), animated, count, false);
-        }
-
-        public void setText(CharSequence text, boolean animated) {
-            setText(text, animated, 1, true);
-        }
-
-        public void setText(CharSequence text, boolean animated, int count, boolean isText) {
-            if (TextUtils.equals(text, currentText)) {
+            if (count == currentCount) {
                 return;
             }
             if (countAnimator != null) {
@@ -197,23 +186,21 @@ public class CounterView extends View {
             }
             if (!animated) {
                 currentCount = count;
-                currentText = text;
                 if (count == 0) {
                     if (updateVisibility && parent != null) {
                         parent.setVisibility(View.GONE);
                     }
                     return;
                 }
-                CharSequence newStr = text; // getStringOfCCount(count);
-                countWidth = Math.max(AndroidUtilities.dp(12), (int) Math.ceil(textPaint.measureText(newStr.toString())));
+                String newStr = getStringOfCCount(count);
+                countWidth = Math.max(AndroidUtilities.dp(12), (int) Math.ceil(textPaint.measureText(newStr)));
                 countLayout = new StaticLayout(newStr, textPaint, countWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
-                countLayoutWidth = countLayout.getLineCount() >= 1 ? countLayout.getLineWidth(0) : 0;
                 if (parent != null) {
                     parent.invalidate();
                 }
                 return;
             }
-            CharSequence newStr = text; // getStringOfCCount(count);
+            String newStr = getStringOfCCount(count);
 
             if (animated) {
                 if (countAnimator != null) {
@@ -257,9 +244,9 @@ public class CounterView extends View {
                     countAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
                 }
                 if (countLayout != null) {
-                    CharSequence oldStr = currentText; // getStringOfCCount(currentCount);
+                    String oldStr = getStringOfCCount(currentCount);
 
-                    if (oldStr.length() == newStr.length() && !isText) {
+                    if (oldStr.length() == newStr.length()) {
                         SpannableStringBuilder oldSpannableStr = new SpannableStringBuilder(oldStr);
                         SpannableStringBuilder newSpannableStr = new SpannableStringBuilder(newStr);
                         SpannableStringBuilder stableStr = new SpannableStringBuilder(newStr);
@@ -272,7 +259,7 @@ public class CounterView extends View {
                             }
                         }
 
-                        int countOldWidth = Math.max(AndroidUtilities.dp(12), (int) Math.ceil(textPaint.measureText(oldStr.toString())));
+                        int countOldWidth = Math.max(AndroidUtilities.dp(12), (int) Math.ceil(textPaint.measureText(oldStr)));
                         countOldLayout = new StaticLayout(oldSpannableStr, textPaint, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                         countAnimationStableLayout = new StaticLayout(stableStr, textPaint, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                         countAnimationInLayout = new StaticLayout(newSpannableStr, textPaint, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
@@ -285,20 +272,14 @@ public class CounterView extends View {
                 countAnimator.start();
             }
             if (count > 0) {
-                countWidth = Math.max(AndroidUtilities.dp(12), (int) Math.ceil(textPaint.measureText(newStr.toString())));
+                countWidth = Math.max(AndroidUtilities.dp(12), (int) Math.ceil(textPaint.measureText(newStr)));
                 countLayout = new StaticLayout(newStr, textPaint, countWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
-                countLayoutWidth = countLayout.getLineCount() >= 1 ? countLayout.getLineWidth(0) : 0;
             }
 
             currentCount = count;
-            currentText = newStr;
             if (parent != null) {
                 parent.invalidate();
             }
-        }
-
-        public int getCurrentWidth() {
-            return (int) Math.ceil(countLayoutWidth);
         }
 
         private String getStringOfCCount(int count) {

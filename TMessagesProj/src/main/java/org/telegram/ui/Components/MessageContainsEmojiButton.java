@@ -4,8 +4,6 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.text.Layout;
 import android.text.Spannable;
@@ -27,14 +25,12 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.messenger.FileLog;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 
 import java.util.ArrayList;
 
-public class MessageContainsEmojiButton extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, Theme.Colorable {
+public class MessageContainsEmojiButton extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
     private int currentAccount;
     private Theme.ResourcesProvider resourcesProvider;
@@ -57,34 +53,12 @@ public class MessageContainsEmojiButton extends FrameLayout implements Notificat
 
     public final static int EMOJI_TYPE = 0;
     public final static int REACTIONS_TYPE = 1;
-    public final static int EMOJI_STICKER_TYPE = 2;
-    public final static int SINGLE_REACTION_TYPE = 3;
-    public final static int STICKERS_BOT_TYPE = 4;
     int type;
-
-    @Override
-    public void updateColors() {
-        try {
-            if (textPaint != null) {
-                final int alpha = textPaint.getAlpha();
-                textPaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider));
-                textPaint.setAlpha(alpha);
-                invalidate();
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-    }
-
-    @Override
-    public void addColorKeys(java.util.HashSet<Integer> colors) {
-        colors.add(Theme.key_actionBarDefaultSubmenuItem);
-    }
 
     private class BoldAndAccent extends CharacterStyle {
         @Override
         public void updateDrawState(TextPaint textPaint) {
-            textPaint.setTypeface(AndroidUtilities.bold());
+            textPaint.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             int wasAlpha = textPaint.getAlpha();
             textPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
             textPaint.setAlpha(wasAlpha);
@@ -93,11 +67,10 @@ public class MessageContainsEmojiButton extends FrameLayout implements Notificat
 
     public MessageContainsEmojiButton(int currentAccount, Context context, Theme.ResourcesProvider resourcesProvider, @NonNull ArrayList<TLRPC.InputStickerSet> inputStickerSets, int type) {
         super(context);
-
         this.currentAccount = currentAccount;
         this.type = type;
 
-        ThemeBind.selectorBackground(this, Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 16), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 6));
 
         textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         textPaint.setTextSize(AndroidUtilities.dp(13));
@@ -122,11 +95,9 @@ public class MessageContainsEmojiButton extends FrameLayout implements Notificat
         } else if (inputStickerSets.size() == 1) {
             String string;
             if (type == EMOJI_TYPE) {
-                string = LocaleController.getString(R.string.MessageContainsEmojiPack);
-            } else if (type == SINGLE_REACTION_TYPE) {
-                string = LocaleController.getString(R.string.MessageContainsReactionPack);
+                string = LocaleController.getString("MessageContainsEmojiPack", R.string.MessageContainsEmojiPack);
             } else {
-                string = LocaleController.getString(R.string.MessageContainsReactionsPack);
+                string = LocaleController.getString("MessageContainsReactionsPack", R.string.MessageContainsReactionsPack);
             }
             String[] parts = string.split("%s");
             if (parts.length <= 1) {
@@ -159,7 +130,7 @@ public class MessageContainsEmojiButton extends FrameLayout implements Notificat
                         }
                     }, 0, emoji.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, document);
-                    ThemeBind.drawableColorFilter(this, emojiDrawable, Theme.key_windowBackgroundWhiteBlueText, resourcesProvider, PorterDuff.Mode.SRC_IN);
+                    emojiDrawable.setColorFilter(Theme.chat_animatedEmojiTextColorFilter);
                     emojiDrawable.addView(this);
 
                     SpannableString stickerPack = new SpannableString(stickerPackName);
@@ -182,13 +153,6 @@ public class MessageContainsEmojiButton extends FrameLayout implements Notificat
                     loadingDrawable.colorKey2 = Theme.key_listSelector;
                     loadingDrawable.setRadiiDp(4);
                 }
-            }
-        } else {
-            if (type == STICKERS_BOT_TYPE) {
-                mainText = AndroidUtilities.replaceSingleTag(LocaleController.getString(R.string.StickersCheckStickersBotForMoreOptions),
-                        Theme.key_chat_messageLinkIn, AndroidUtilities.REPLACING_TAG_TYPE_LINKBOLD,
-                        null,
-                        resourcesProvider);
             }
         }
     }
@@ -406,6 +370,6 @@ public class MessageContainsEmojiButton extends FrameLayout implements Notificat
         if (emojiDrawable != null) {
             emojiDrawable.addView(this);
         }
-        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.groupStickersDidLoad);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.groupStickersDidLoad);
     }
 }

@@ -9,6 +9,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.net.Uri;
@@ -21,6 +22,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -33,7 +35,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
-import androidx.media3.exoplayer.ExoPlayer;
+import com.google.android.exoplayer2.ExoPlayer;
 
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
@@ -48,10 +50,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.PhotoViewer;
-import org.telegram.utils.pip.PipCoordinator;
-import org.telegram.utils.pip.PipSession;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -263,42 +262,33 @@ public class PhotoViewerWebView extends FrameLayout {
             @Override
             public void draw(Canvas canvas) {
                 super.draw(canvas);
-                if (getParent() != PhotoViewerWebView.this && progressBarBlackBackground.getVisibility() == VISIBLE) {
+                if (PipVideoOverlay.getInnerView() == this && progressBarBlackBackground.getVisibility() == VISIBLE) {
                     canvas.drawColor(Color.BLACK);
                     drawBlackBackground(canvas, getWidth(), getHeight());
                 }
             }
-
-            @Override
-            protected void onAttachedToWindow() {
-                AndroidUtilities.checkAndroidTheme(context, true);
-                super.onAttachedToWindow();
-            }
-
-            @Override
-            protected void onDetachedFromWindow() {
-                AndroidUtilities.checkAndroidTheme(context, false);
-                super.onDetachedFromWindow();
-            }
         };
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
-        if (Build.VERSION.SDK_INT >= 17) {
-            webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
-        }
+        webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
 
-        if (Build.VERSION.SDK_INT >= 21) {
-            webView.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-            CookieManager cookieManager = CookieManager.getInstance();
-            cookieManager.setAcceptThirdPartyCookies(webView, true);
-        }
+        webView.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public Bitmap getDefaultVideoPoster() {
+                return Bitmap.createBitmap(50, 50, Bitmap.Config.ARGB_8888);
+            }
+        });
 
         webView.setWebViewClient(new WebViewClient() {
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (!isYouTube || Build.VERSION.SDK_INT < 17) {
+                if (!isYouTube) {
                     progressBar.setVisibility(View.INVISIBLE);
                     progressBarBlackBackground.setVisibility(View.INVISIBLE);
                     pipItem.setEnabled(true);
@@ -306,7 +296,6 @@ public class PhotoViewerWebView extends FrameLayout {
                 }
             }
 
-            @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
             @Nullable
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -391,13 +380,13 @@ public class PhotoViewerWebView extends FrameLayout {
 
         errorMessage = new TextView(context);
         errorMessage.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        ThemeBind.textColor(errorMessage, Theme.key_windowBackgroundWhiteGrayText);
+        errorMessage.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         errorMessage.setGravity(Gravity.CENTER);
         errorLayout.addView(errorMessage, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
 
         errorButton = new TextView(context);
         errorButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        ThemeBind.textColor(errorButton, Theme.key_windowBackgroundWhiteBlueText);
+        errorButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
         errorButton.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(8));
         errorButton.setBackground(Theme.AdaptiveRipple.rectByKey(Theme.key_windowBackgroundWhiteBlueText, 12));
         errorButton.setVisibility(GONE);
@@ -586,15 +575,7 @@ public class PhotoViewerWebView extends FrameLayout {
     }
 
     private void runJsCode(String code) {
-        if (Build.VERSION.SDK_INT >= 21) {
-            webView.evaluateJavascript(code, null);
-        } else {
-            try {
-                webView.loadUrl("javascript:" + code);
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-        }
+        webView.evaluateJavascript(code, null);
     }
 
     protected void processTouch(MotionEvent event) {
@@ -632,26 +613,24 @@ public class PhotoViewerWebView extends FrameLayout {
     }
 
     public boolean openInPip() {
+        boolean inAppOnly = isInAppOnly();
+        if (!inAppOnly && !checkInlinePermissions()) {
+            return false;
+        }
         if (progressBar.getVisibility() == View.VISIBLE) {
             return false;
         }
-        final PipSession floating = PipCoordinator.getInstance().findFloating();
-        if (floating != null) {
-            floating.dismiss();
+        if (PipVideoOverlay.isVisible()) {
+            PipVideoOverlay.dismiss();
             AndroidUtilities.runOnUIThread(this::openInPip, 300);
             return true;
         }
 
         progressBarBlackBackground.setVisibility(VISIBLE);
-        return photoViewer.startEmbedPip();
-    }
-
-    public int getEmbedWidth() {
-        return currentWebpage != null ? currentWebpage.embed_width : 0;
-    }
-
-    public int getEmbedHeight() {
-        return currentWebpage != null ? currentWebpage.embed_height : 0;
+        if (PipVideoOverlay.show(inAppOnly, (Activity) getContext(), this, webView, currentWebpage.embed_width, currentWebpage.embed_height, false)) {
+            PipVideoOverlay.setPhotoViewer(PhotoViewer.getInstance());
+        }
+        return true;
     }
 
     public boolean isYouTube() {
@@ -718,9 +697,7 @@ public class PhotoViewerWebView extends FrameLayout {
             if (currentYoutubeId != null) {
                 progressBarBlackBackground.setVisibility(View.VISIBLE);
                 isYouTube = true;
-                if (Build.VERSION.SDK_INT >= 17) {
-                    webView.addJavascriptInterface(new YoutubeProxy(), "YoutubeProxy");
-                }
+                webView.addJavascriptInterface(new YoutubeProxy(), "YoutubeProxy");
                 int seekToTime = 0;
                 if (originalUrl != null) {
                     try {
@@ -803,7 +780,7 @@ public class PhotoViewerWebView extends FrameLayout {
             parent.removeView(webView);
         }
         addView(webView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
-        photoViewer.completeEmbedPipExpand();
+        PipVideoOverlay.dismiss();
     }
 
     public void release() {

@@ -16,8 +16,6 @@ import android.hardware.Camera;
 import android.media.CamcorderProfile;
 import android.media.MediaRecorder;
 import android.os.Build;
-import android.text.TextUtils;
-import android.util.Log;
 import android.view.OrientationEventListener;
 import android.view.Surface;
 import android.view.WindowManager;
@@ -31,7 +29,7 @@ import java.util.List;
 
 public class CameraSession {
 
-    public CameraInfo cameraInfo;
+    protected CameraInfo cameraInfo;
     private String currentFlashMode;
     private OrientationEventListener orientationEventListener;
     private int lastOrientation = -1;
@@ -53,8 +51,6 @@ public class CameraSession {
     private boolean useTorch;
     private boolean isRound;
     private boolean destroyed;
-
-    public ArrayList<String> availableFlashModes = new ArrayList<>();
 
     private int infoCameraId = -1;
     Camera.CameraInfo info = new Camera.CameraInfo();
@@ -134,41 +130,31 @@ public class CameraSession {
     }
 
     public void checkFlashMode(String mode) {
-        ArrayList<String> modes = availableFlashModes;
+        ArrayList<String> modes = CameraController.getInstance().availableFlashModes;
         if (modes.contains(currentFlashMode)) {
             return;
         }
         currentFlashMode = mode;
-        if (isRound) {
-            configureRoundCamera(false);
-        } else {
-            configurePhotoCamera();
-            SharedPreferences sharedPreferences = ApplicationLoader.applicationContext.getSharedPreferences("camera", Activity.MODE_PRIVATE);
-            sharedPreferences.edit().putString(cameraInfo.frontCamera != 0 ? "flashMode_front" : "flashMode", mode).commit();
-        }
+        configurePhotoCamera();
+        SharedPreferences sharedPreferences = ApplicationLoader.applicationContext.getSharedPreferences("camera", Activity.MODE_PRIVATE);
+        sharedPreferences.edit().putString(cameraInfo.frontCamera != 0 ? "flashMode_front" : "flashMode", mode).apply();
     }
 
     public void setCurrentFlashMode(String mode) {
         currentFlashMode = mode;
-        if (isRound) {
-            configureRoundCamera(false);
-        } else {
-            configurePhotoCamera();
-            SharedPreferences sharedPreferences = ApplicationLoader.applicationContext.getSharedPreferences("camera", Activity.MODE_PRIVATE);
-            sharedPreferences.edit().putString(cameraInfo.frontCamera != 0 ? "flashMode_front" : "flashMode", mode).commit();
-        }
+        configurePhotoCamera();
+        SharedPreferences sharedPreferences = ApplicationLoader.applicationContext.getSharedPreferences("camera", Activity.MODE_PRIVATE);
+        sharedPreferences.edit().putString(cameraInfo.frontCamera != 0 ? "flashMode_front" : "flashMode", mode).apply();
     }
 
     public void setTorchEnabled(boolean enabled) {
         try {
-            String beforeFlashMode = currentFlashMode;
+            useTorch = enabled;
             currentFlashMode = enabled ? Camera.Parameters.FLASH_MODE_TORCH : Camera.Parameters.FLASH_MODE_OFF;
-            if (!TextUtils.equals(beforeFlashMode, currentFlashMode)) {
-                if (isRound) {
-                    configureRoundCamera(false);
-                } else {
-                    configurePhotoCamera();
-                }
+            if (isRound) {
+                configureRoundCamera(false);
+            } else {
+                configurePhotoCamera();
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -180,7 +166,7 @@ public class CameraSession {
     }
 
     public String getNextFlashMode() {
-        ArrayList<String> modes = availableFlashModes;
+        ArrayList<String> modes = CameraController.getInstance().availableFlashModes;
         for (int a = 0; a < modes.size(); a++) {
             String mode = modes.get(a);
             if (mode.equals(currentFlashMode)) {
@@ -278,7 +264,7 @@ public class CameraSession {
                     } catch (Exception e) {
                         //
                     }
-                    params.setFlashMode(currentFlashMode);
+                    params.setFlashMode(useTorch ? Camera.Parameters.FLASH_MODE_TORCH : currentFlashMode);
                     params.setZoom((int) (currentZoom * maxZoom));
                     try {
                         camera.setParameters(params);
@@ -315,10 +301,10 @@ public class CameraSession {
         displayOrientation = getDisplayOrientation(info, true);
         int cameraDisplayOrientation;
 
-        int degrees = 0;
         if ("samsung".equals(Build.MANUFACTURER) && "sf2wifixx".equals(Build.PRODUCT)) {
             cameraDisplayOrientation = 0;
         } else {
+            int degrees = 0;
             int temp = displayOrientation;
             switch (temp) {
                 case Surface.ROTATION_0:
@@ -433,7 +419,7 @@ public class CameraSession {
         }
     }
 
-    public void focusToRect(Rect focusRect, Rect meteringRect) {
+    protected void focusToRect(Rect focusRect, Rect meteringRect) {
         try {
             Camera camera = cameraInfo.camera;
             if (camera != null) {
@@ -480,7 +466,7 @@ public class CameraSession {
 
     public void setZoom(float value) {
         currentZoom = value;
-        if (isVideo && Camera.Parameters.FLASH_MODE_ON.equals(currentFlashMode)) {
+        if (isVideo && Camera.Parameters.FLASH_MODE_ON.equals(currentFlashMode) || isRound && Camera.Parameters.FLASH_MODE_TORCH.equals(currentFlashMode)) {
             useTorch = true;
         }
         if (isRound) {
@@ -516,7 +502,7 @@ public class CameraSession {
         isVideo = true;
     }
 
-    public void stopVideoRecording() {
+    protected void stopVideoRecording() {
         isVideo = false;
         useTorch = false;
         configurePhotoCamera();

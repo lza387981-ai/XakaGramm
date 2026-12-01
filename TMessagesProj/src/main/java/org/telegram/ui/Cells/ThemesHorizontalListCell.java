@@ -47,11 +47,9 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.EmojiThemes;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeColors;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.MotionBackgroundDrawable;
@@ -64,6 +62,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+
+import com.exteragram.messenger.ExteraConfig;
 
 public class ThemesHorizontalListCell extends RecyclerListView implements NotificationCenter.NotificationCenterDelegate {
 
@@ -198,9 +198,7 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
                     if (action == MotionEvent.ACTION_DOWN) {
                         pressed = true;
                     } else {
-                        try {
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                        } catch (Exception ignored) {}
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                         showOptionsForTheme(themeInfo);
                     }
                 }
@@ -337,7 +335,7 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
                 if (!file.exists()) {
                     if (!loadingWallpapers.containsKey(themeInfo)) {
                         loadingWallpapers.put(themeInfo, themeInfo.slug);
-                        TL_account.getWallPaper req = new TL_account.getWallPaper();
+                        TLRPC.TL_account_getWallPaper req = new TLRPC.TL_account_getWallPaper();
                         TLRPC.TL_inputWallPaperSlug inputWallPaperSlug = new TLRPC.TL_inputWallPaperSlug();
                         inputWallPaperSlug.slug = themeInfo.slug;
                         req.wallpaper = inputWallPaperSlug;
@@ -675,10 +673,8 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
             info.setChecked(button.isChecked());
             info.setCheckable(true);
             info.setEnabled(true);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
-                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, LocaleController.getString(R.string.AccDescrMoreOptions)));
-            }
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, LocaleController.getString("AccDescrMoreOptions", R.string.AccDescrMoreOptions)));
         }
     }
 
@@ -691,9 +687,9 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
         this.fragment = fragment;
 
         if (type == ThemeActivity.THEME_TYPE_OTHER) {
-            ThemeBind.backgroundColor(this, Theme.key_dialogBackground);
+            setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
         } else {
-            ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite);
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         }
         setItemAnimator(null);
         setLayoutAnimation(null);
@@ -709,7 +705,7 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
         setLayoutManager(horizontalLayoutManager);
         setAdapter(adapter = new ThemesListAdapter(context));
         setOnItemClickListener((view1, position) -> {
-            selectTheme(((InnerThemeView) view1).themeInfo, view1);
+            selectTheme(((InnerThemeView) view1).themeInfo);
             int left = view1.getLeft();
             int right = view1.getRight();
             if (left < 0) {
@@ -726,11 +722,6 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
     }
 
     public void selectTheme(Theme.ThemeInfo themeInfo) {
-        selectTheme(themeInfo, null);
-    }
-
-    /** @param from the tapped item the theme switch reveal starts from (null: top middle of the screen) */
-    public void selectTheme(Theme.ThemeInfo themeInfo, View from) {
         if (themeInfo.info != null) {
             if (!themeInfo.themeLoaded) {
                 return;
@@ -748,7 +739,7 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
 
         SharedPreferences.Editor editor = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE).edit();
         editor.putString(currentType == ThemeActivity.THEME_TYPE_NIGHT || themeInfo.isDark() ? "lastDarkTheme" : "lastDayTheme", themeInfo.getKey());
-        editor.commit();
+        editor.apply();
 
         if (currentType == ThemeActivity.THEME_TYPE_NIGHT) {
             if (themeInfo == Theme.getCurrentNightTheme()) {
@@ -759,7 +750,7 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
             if (themeInfo == Theme.getCurrentTheme()) {
                 return;
             }
-            Theme.switchThemeWithReveal(themeInfo, false, -1, from);
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, themeInfo, false, null, -1);
         }
         updateRows();
 
@@ -818,8 +809,8 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            NotificationCenter.getInstance(a).addWeakObserver(this, NotificationCenter.fileLoaded);
-            NotificationCenter.getInstance(a).addWeakObserver(this, NotificationCenter.fileLoadFailed);
+            NotificationCenter.getInstance(a).addObserver(this, NotificationCenter.fileLoaded);
+            NotificationCenter.getInstance(a).addObserver(this, NotificationCenter.fileLoadFailed);
         }
     }
 

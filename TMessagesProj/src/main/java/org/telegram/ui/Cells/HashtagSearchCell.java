@@ -16,7 +16,8 @@ import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
+
+import com.exteragram.messenger.ExteraConfig;
 
 public class HashtagSearchCell extends TextView {
 
@@ -27,7 +28,7 @@ public class HashtagSearchCell extends TextView {
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
-        ThemeBind.textColor(this, Theme.key_windowBackgroundWhiteBlackText);
+        setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
     }
 
     public void setNeedDivider(boolean value) {
@@ -42,7 +43,7 @@ public class HashtagSearchCell extends TextView {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (needDivider) {
+        if (needDivider && !ExteraConfig.disableDividers) {
             canvas.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1, Theme.dividerPaint);
         }
     }

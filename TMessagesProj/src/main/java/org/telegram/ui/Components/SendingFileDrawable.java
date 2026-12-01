@@ -55,8 +55,7 @@ public class SendingFileDrawable extends StatusDrawable {
         while (progress > 1.0f) {
             progress -= 1.0f;
         }
-
-        invalidateLimited();
+        invalidateSelf();
     }
 
     public void start() {

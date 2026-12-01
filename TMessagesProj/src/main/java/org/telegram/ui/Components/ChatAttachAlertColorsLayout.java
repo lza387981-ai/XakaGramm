@@ -15,7 +15,6 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.WallpaperCell;
 import org.telegram.ui.PhotoViewer;
 import org.telegram.ui.WallpapersListActivity;
@@ -63,7 +62,7 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
         gridView.setItemAnimator(null);
         gridView.setLayoutAnimation(null);
         gridView.setVerticalScrollBarEnabled(false);
-        ThemeBind.listGlowColor(gridView, Theme.key_dialogScrollGlow, resourcesProvider);
+        gridView.setGlowColor(getThemedColor(Theme.key_dialogScrollGlow));
         addView(gridView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         gridView.setOnScrollListener(new RecyclerView.OnScrollListener() {
 
@@ -130,24 +129,24 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
     }
 
     @Override
-    public void scrollToTop() {
+    void scrollToTop() {
         gridView.smoothScrollToPosition(0);
     }
 
     @Override
-    public int needsActionBar() {
+    int needsActionBar() {
         return 1;
     }
 
     @Override
-    public int getListTopPadding() {
+    int getListTopPadding() {
         return gridView.getPaddingTop();
     }
 
     public int currentItemTop = 0;
 
     @Override
-    public int getCurrentItemTop() {
+    int getCurrentItemTop() {
         if (gridView.getChildCount() <= 0) {
             gridView.setTopGlowOffset(currentItemTop = gridView.getPaddingTop());
             return Integer.MAX_VALUE;
@@ -164,7 +163,7 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
     }
 
     @Override
-    public int getFirstOffset() {
+    int getFirstOffset() {
         return getListTopPadding() + AndroidUtilities.dp(56);
     }
 
@@ -273,11 +272,11 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
     }
 
     @Override
-    public void onShow(ChatAttachAlert.AttachAlertLayout previousLayout) {
+    void onShow(ChatAttachAlert.AttachAlertLayout previousLayout) {
         try {
             parentAlert.actionBar.getTitleTextView().setBuildFullLayout(true);
         } catch (Exception ignore) {}
-        parentAlert.actionBar.setTitle(LocaleController.getString(R.string.SelectColor));
+        parentAlert.actionBar.setTitle(LocaleController.getString("SelectColor", R.string.SelectColor));
         layoutManager.scrollToPositionWithOffset(0, 0);
     }
 }

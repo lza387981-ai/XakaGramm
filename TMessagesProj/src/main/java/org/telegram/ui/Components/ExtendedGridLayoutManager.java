@@ -23,7 +23,6 @@ public class ExtendedGridLayoutManager extends GridLayoutManager {
 
     private SparseIntArray itemSpans = new SparseIntArray();
     private SparseIntArray itemsToRow = new SparseIntArray();
-    private int lastSpanCount;
     private int firstRowMax;
     private int rowsCount;
     private int calculatedWidth;
@@ -57,7 +56,6 @@ public class ExtendedGridLayoutManager extends GridLayoutManager {
         firstRowMax = 0;
 
         final int itemsCount = getFlowItemCount();
-        lastSpanCount = itemsCount;
         if (itemsCount == 0) {
             return;
         }
@@ -87,17 +85,9 @@ public class ExtendedGridLayoutManager extends GridLayoutManager {
             } else {
                 requiredSpan = Math.min(spanCount, (int) Math.floor(spanCount * (size.width / size.height * preferredRowSize / viewPortAvailableSize)));
                 moveToNewRow = spanLeft < requiredSpan || requiredSpan > 33 && spanLeft < requiredSpan - 15;
-                if (size.full) {
-                    itemSpans.put(a, spanLeft);
-                    rowsCount++;
-                    currentItemsSpanAmount = 0;
-                    currentItemsInRow = 0;
-                    spanLeft = spanCount;
-                    continue;
-                }
             }
             if (moveToNewRow) {
-                if (spanLeft != 0 && currentItemsInRow != 0) {
+                if (spanLeft != 0) {
                     int spanPerItem = spanLeft / currentItemsInRow;
                     for (int start = a - currentItemsInRow, b = start; b < start + currentItemsInRow; b++) {
                         if (b == start + currentItemsInRow - 1) {
@@ -162,7 +152,7 @@ public class ExtendedGridLayoutManager extends GridLayoutManager {
     }
 
     private void checkLayout() {
-        if (itemSpans.size() != getFlowItemCount() || calculatedWidth != getWidth() || lastSpanCount != getSpanCount()) {
+        if (itemSpans.size() != getFlowItemCount() || calculatedWidth != getWidth()) {
             calculatedWidth = getWidth();
             prepareLayout(getWidth());
         }

@@ -8,13 +8,11 @@
 
 package org.telegram.ui.Cells;
 
-import org.telegram.messenger.FileLog;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.transition.ChangeBounds;
@@ -38,13 +36,11 @@ import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
-import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedEmojiSpan;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.CheckBox2;
@@ -61,7 +57,10 @@ import java.io.File;
 import java.util.Date;
 import java.util.Locale;
 
-public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, DownloadController.FileDownloadProgressListener {
+import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.utils.CanvasUtils;
+
+public class SharedDocumentCell extends FrameLayout implements DownloadController.FileDownloadProgressListener {
 
     private ImageView placeholderImageView;
     private BackupImageView thumbImageView;
@@ -124,9 +123,9 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         }
 
         extTextView = new TextView(context);
-        ThemeBind.textColor(extTextView, Theme.key_files_iconText, resourcesProvider);
+        extTextView.setTextColor(getThemedColor(Theme.key_files_iconText));
         extTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        extTextView.setTypeface(AndroidUtilities.bold());
+        extTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         extTextView.setLines(1);
         extTextView.setMaxLines(1);
         extTextView.setSingleLine(true);
@@ -161,9 +160,9 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         }
 
         nameTextView = new TextView(context);
-        ThemeBind.textColor(nameTextView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        nameTextView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         nameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        nameTextView.setTypeface(AndroidUtilities.bold());
+        nameTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         nameTextView.setEllipsize(TextUtils.TruncateAt.END);
         nameTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
 
@@ -179,7 +178,7 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 16 : 72, 5, LocaleController.isRTL ? 72 : 16, 0));
 
             rightDateTextView = new TextView(context);
-            ThemeBind.textColor(rightDateTextView, Theme.key_windowBackgroundWhiteGrayText3, resourcesProvider);
+            rightDateTextView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText3));
             rightDateTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             if (!LocaleController.isRTL) {
                 linearLayout.addView(nameTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 1f));
@@ -191,7 +190,7 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             nameTextView.setMaxLines(2);
 
             captionTextView = new TextView(context);
-            ThemeBind.textColor(captionTextView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            captionTextView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             captionTextView.setLines(1);
             captionTextView.setMaxLines(1);
             captionTextView.setSingleLine(true);
@@ -205,11 +204,11 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 8 : 72, 5, LocaleController.isRTL ? 72 : 8, 0));
         }
 
-        statusDrawable = new RLottieDrawable(R.raw.download_arrow, AndroidUtilities.dp(14), AndroidUtilities.dp(14), true, null);
+        statusDrawable = new RLottieDrawable(R.raw.download_arrow, "download_arrow", AndroidUtilities.dp(14), AndroidUtilities.dp(14), true, null);
         statusImageView = new RLottieImageView(context);
         statusImageView.setAnimation(statusDrawable);
         statusImageView.setVisibility(INVISIBLE);
-        ThemeBind.colorFilter(statusImageView, Theme.key_sharedMedia_startStopLoadIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
+        statusImageView.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_sharedMedia_startStopLoadIcon), PorterDuff.Mode.MULTIPLY));
         if (viewType == VIEW_TYPE_PICKER) {
             addView(statusImageView, LayoutHelper.createFrame(14, 14, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 8 : 70, 37, LocaleController.isRTL ? 72 : 8, 0));
         } else {
@@ -217,13 +216,12 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         }
 
         dateTextView = new AnimatedEmojiSpan.TextViewEmojis(context);
-        ThemeBind.textColor(dateTextView, Theme.key_windowBackgroundWhiteGrayText3, resourcesProvider);
+        dateTextView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText3));
         dateTextView.setLines(1);
         dateTextView.setMaxLines(1);
         dateTextView.setSingleLine(true);
         dateTextView.setEllipsize(TextUtils.TruncateAt.END);
         dateTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-        NotificationCenter.listenEmojiLoading(dateTextView);
         if (viewType == VIEW_TYPE_PICKER) {
             dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             addView(dateTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 8 : 72, 34, LocaleController.isRTL ? 72 : 8, 0));
@@ -236,7 +234,7 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         progressView.setProgressColor(getThemedColor(Theme.key_sharedMedia_startStopLoadIcon));
         addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 2, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 0 : 72, 54, LocaleController.isRTL ? 72 : 0, 0));
 
-        checkBox = new CheckBox2(context, 21, resourcesProvider);
+        checkBox = new CheckBox2(context, 21);
         checkBox.setVisibility(INVISIBLE);
         checkBox.setColor(-1, Theme.key_windowBackgroundWhite, Theme.key_checkboxCheck);
         checkBox.setDrawUnchecked(false);
@@ -279,7 +277,7 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
                     thumbImageView.setImage(thumb, "42_42", null);
                 }
             } else {
-                Drawable drawable = Theme.createCircleDrawableWithIcon(AndroidUtilities.dp(42), resId);
+                Drawable drawable = CanvasUtils.createCircleDrawableWithIcon(getContext(), resId, AndroidUtilities.dp(42));
                 int iconKey;
                 int backKey;
                 if (resId == R.drawable.files_storage) {
@@ -359,7 +357,7 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         if (builder.length() > 0) {
             builder.append(", ");
         }
-        builder.append(LocaleController.getInstance().getFormatterStats().format(entry.dateTaken));
+        builder.append(LocaleController.getInstance().formatterStats.format(entry.dateTaken));
         dateTextView.setText(builder);
         placeholderImageView.setVisibility(GONE);
     }
@@ -416,20 +414,20 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             if (TextUtils.isEmpty(fileName) && document.mime_type != null) {
                 if (document.mime_type.startsWith("video")) {
                     if (MessageObject.isGifDocument(document)) {
-                        fileName = LocaleController.getString(R.string.AttachGif);
+                        fileName = LocaleController.getString("AttachGif", R.string.AttachGif);
                     } else {
-                        fileName = LocaleController.getString(R.string.AttachVideo);
+                        fileName = LocaleController.getString("AttachVideo", R.string.AttachVideo);
                     }
                 } else if (document.mime_type.startsWith("image")) {
                     if (MessageObject.isGifDocument(document)) {
-                        fileName = LocaleController.getString(R.string.AttachGif);
+                        fileName = LocaleController.getString("AttachGif", R.string.AttachGif);
                     } else {
-                        fileName = LocaleController.getString(R.string.AttachPhoto);
+                        fileName = LocaleController.getString("AttachPhoto", R.string.AttachPhoto);
                     }
                 } else if (document.mime_type.startsWith("audio")) {
-                    fileName = LocaleController.getString(R.string.AttachAudio);
+                    fileName = LocaleController.getString("AttachAudio", R.string.AttachAudio);
                 } else {
-                    fileName = LocaleController.getString(R.string.AttachDocument);
+                    fileName = LocaleController.getString("AttachDocument", R.string.AttachDocument);
                 }
             }
             if (name == null) {
@@ -513,19 +511,19 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             fileSize = String.format(Locale.ENGLISH, "%s / %s", AndroidUtilities.formatFileSize(downloadedSize), AndroidUtilities.formatFileSize(message.getDocument().size));
         }
         if (viewType == VIEW_TYPE_GLOBAL_SEARCH) {
-            CharSequence fromName = FilteredSearchView.createFromInfoString(message, true, 2, dateTextView.getPaint());
+            CharSequence fromName = FilteredSearchView.createFromInfoString(message);
 
             dateTextView.setText(new SpannableStringBuilder().append(fileSize)
                     .append(' ').append(dotSpan).append(' ')
                     .append(fromName));
             rightDateTextView.setText(LocaleController.stringForMessageListDate(message.messageOwner.date));
         } else {
-            dateTextView.setText(String.format("%s, %s", fileSize, LocaleController.formatString("formatDateAtTime", R.string.formatDateAtTime, LocaleController.getInstance().getFormatterYear().format(new Date(date)), LocaleController.getInstance().getFormatterDay().format(new Date(date)))));
+            dateTextView.setText(String.format("%s, %s", fileSize, LocaleController.formatString("formatDateAtTime", R.string.formatDateAtTime, LocaleController.getInstance().formatterYear.format(new Date(date)), LocaleController.getInstance().formatterDay.format(new Date(date)))));
         }
     }
 
     public void updateFileExistIcon(boolean animated) {
-        if (animated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+        if (animated) {
             TransitionSet transition = new TransitionSet();
             ChangeBounds changeBounds = new ChangeBounds();
             changeBounds.setDuration(150);
@@ -751,8 +749,8 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
     }
 
     private void drawDivider(Canvas canvas) {
-        if (needDivider) {
-            canvas.drawLine(AndroidUtilities.dp(72), getHeight() - 1, getWidth() - getPaddingRight(), getHeight() - 1, Theme.getThemePaint(Theme.key_paint_divider, resourcesProvider));
+        if (needDivider && !ExteraConfig.disableDividers) {
+            canvas.drawLine(AndroidUtilities.dp(72), getHeight() - 1, getWidth() - getPaddingRight(), getHeight() - 1, Theme.dividerPaint);
         }
     }
 
@@ -783,16 +781,6 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             thumbImageView.setVisibility(View.VISIBLE);
         } else {
             thumbImageView.setVisibility(View.GONE);
-        }
-    }
-
-    @Override
-    public void updateColors() {
-        try {
-            progressView.setProgressColor(getThemedColor(Theme.key_sharedMedia_startStopLoadIcon));
-            invalidate();
-        } catch (Exception e) {
-            FileLog.e(e);
         }
     }
 }

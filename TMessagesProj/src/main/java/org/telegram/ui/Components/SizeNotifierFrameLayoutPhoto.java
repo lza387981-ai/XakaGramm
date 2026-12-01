@@ -17,23 +17,26 @@ import android.widget.FrameLayout;
 
 import org.telegram.messenger.AndroidUtilities;
 
-public class SizeNotifierFrameLayoutPhoto extends SizeNotifierFrameLayout {
+public class SizeNotifierFrameLayoutPhoto extends FrameLayout {
 
-    private Activity activity;
     private Rect rect = new Rect();
     private int keyboardHeight;
+    private SizeNotifierFrameLayoutPhotoDelegate delegate;
     private WindowManager windowManager;
     private boolean withoutWindow;
     private boolean useSmoothKeyboard;
 
-    public SizeNotifierFrameLayoutPhoto(Context context, Activity activity, boolean smoothKeyboard) {
+    public interface SizeNotifierFrameLayoutPhotoDelegate {
+        void onSizeChanged(int keyboardHeight, boolean isWidthGreater);
+    }
+
+    public SizeNotifierFrameLayoutPhoto(Context context, boolean smoothKeyboard) {
         super(context);
-        setActivity(activity);
         useSmoothKeyboard = smoothKeyboard;
     }
 
-    public void setActivity(Activity activity) {
-        this.activity = activity;
+    public void setDelegate(SizeNotifierFrameLayoutPhotoDelegate sizeNotifierFrameLayoutPhotoDelegate) {
+        delegate = sizeNotifierFrameLayoutPhotoDelegate;
     }
 
     public void setWithoutWindow(boolean value) {
@@ -46,12 +49,10 @@ public class SizeNotifierFrameLayoutPhoto extends SizeNotifierFrameLayout {
         notifyHeightChanged();
     }
 
-    @Override
     public int getKeyboardHeight() {
        return keyboardHeight;
     }
 
-    @Override
     public int measureKeyboardHeight() {
         View rootView = getRootView();
         getWindowVisibleDisplayFrame(rect);
@@ -59,7 +60,7 @@ public class SizeNotifierFrameLayoutPhoto extends SizeNotifierFrameLayout {
             int usableViewHeight = rootView.getHeight() - (rect.top != 0 ? AndroidUtilities.statusBarHeight : 0) - AndroidUtilities.getViewInset(rootView);
             return usableViewHeight - (rect.bottom - rect.top);
         } else {
-            int size = activity.getWindow().getDecorView().getHeight() - AndroidUtilities.getViewInset(rootView) - rootView.getBottom();
+            int size = ((Activity) rootView.getContext()).getWindow().getDecorView().getHeight() - AndroidUtilities.getViewInset(rootView) - rootView.getBottom();
             if (size <= Math.max(AndroidUtilities.dp(10), AndroidUtilities.statusBarHeight)) {
                 size = 0;
             }
@@ -67,17 +68,13 @@ public class SizeNotifierFrameLayoutPhoto extends SizeNotifierFrameLayout {
         }
     }
 
-    @Override
     public void notifyHeightChanged() {
-        if (super.delegate != null || !super.delegates.isEmpty()) {
+        if (delegate != null) {
             keyboardHeight = measureKeyboardHeight();
             final boolean isWidthGreater = AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y;
             post(() -> {
                 if (delegate != null) {
                     delegate.onSizeChanged(keyboardHeight, isWidthGreater);
-                }
-                for (int i = 0; i < super.delegates.size(); ++i) {
-                    super.delegates.get(i).onSizeChanged(keyboardHeight, isWidthGreater);
                 }
             });
         }

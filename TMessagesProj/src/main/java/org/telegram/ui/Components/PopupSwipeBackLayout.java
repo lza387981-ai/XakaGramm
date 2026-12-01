@@ -129,36 +129,9 @@ public class PopupSwipeBackLayout extends FrameLayout {
         onSwipeBackProgressListeners.add(onSwipeBackProgressListener);
     }
 
-    /**
-     * On glass (a menu bubble) the pages have no background: the main page fades out and the nested one fades
-     * in instead of covering it with the menu's color.
-     */
-    private boolean foregroundOnGlass;
-
-    public void setForegroundOnGlass(boolean onGlass) {
-        if (foregroundOnGlass != onGlass) {
-            foregroundOnGlass = onGlass;
-            invalidate();
-        }
-    }
-
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         int i = indexOfChild(child);
-        if (foregroundOnGlass) {
-            // the main page is gone by the middle of the slide, so the two never read over each other
-            final float alpha = i == 0 ? 1f - Math.min(1f, transitionProgress * 2f) : Math.max(0f, transitionProgress * 2f - 1f);
-            if (alpha <= 0) {
-                return false;
-            }
-            if (alpha >= 1) {
-                return super.drawChild(canvas, child, drawingTime);
-            }
-            final int s = canvas.saveLayerAlpha(child.getX(), child.getY(), child.getX() + child.getWidth(), child.getY() + child.getHeight(), (int) (0xFF * alpha));
-            final boolean b = super.drawChild(canvas, child, drawingTime);
-            canvas.restoreToCount(s);
-            return b;
-        }
         int s = canvas.save();
         if (i != 0) {
             if (foregroundColor == 0) {
@@ -229,7 +202,7 @@ public class PopupSwipeBackLayout extends FrameLayout {
         p.updateAnimation = false;
         p.setBackScaleX(w / p.getMeasuredWidth());
         if (applyBackScaleY) {
-            p.setBackScaleY(Math.min(1, h / p.getMeasuredHeight()));
+            p.setBackScaleY(h / p.getMeasuredHeight());
         }
         p.updateAnimation = true;
 
@@ -341,18 +314,9 @@ public class PopupSwipeBackLayout extends FrameLayout {
                 }
                 invalidateTransforms();
                 isAnimationInProgress = false;
-
-                if (onForegroundOpen != null && Math.abs(f - 1f) < .01f) {
-                    onForegroundOpen.run();
-                }
             }
         });
         val.start();
-    }
-
-    private Runnable onForegroundOpen;
-    public void setOnForegroundOpenFinished(Runnable listener) {
-        onForegroundOpen = listener;
     }
 
     /**
@@ -393,28 +357,15 @@ public class PopupSwipeBackLayout extends FrameLayout {
         }
     }
 
-    public boolean stickToRight;
-    public void setStickToRight(boolean right) {
-        stickToRight = right;
-    }
-
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         for (int i = 0; i < getChildCount(); i++) {
             View ch = getChildAt(i);
             boolean shownFromBottom = ch.getLayoutParams() instanceof FrameLayout.LayoutParams && ((LayoutParams) ch.getLayoutParams()).gravity == Gravity.BOTTOM;
             if (shownFromBottom) {
-                if (stickToRight) {
-                    ch.layout((right - left) - ch.getMeasuredWidth(), bottom - top - ch.getMeasuredHeight(), right - left, bottom - top);
-                } else {
-                    ch.layout(0, bottom - top - ch.getMeasuredHeight(), ch.getMeasuredWidth(), bottom - top);
-                }
+                ch.layout(0, bottom - top - ch.getMeasuredHeight(), ch.getMeasuredWidth(), bottom - top);
             } else {
-                if (stickToRight) {
-                    ch.layout((right - left) - ch.getMeasuredWidth(), 0, right - left, ch.getMeasuredHeight());
-                } else {
-                    ch.layout(0, 0, ch.getMeasuredWidth(), ch.getMeasuredHeight());
-                }
+                ch.layout(0, 0, ch.getMeasuredWidth(), ch.getMeasuredHeight());
             }
         }
     }
@@ -455,12 +406,8 @@ public class PopupSwipeBackLayout extends FrameLayout {
 
         int s = canvas.save();
         mPath.rewind();
-        int rad = AndroidUtilities.dp(12);
-        if (stickToRight) {
-            mRect.set(getWidth() - w, y, getWidth(), y + h);
-        } else {
-            mRect.set(0, y, w, y + h);
-        }
+        int rad = AndroidUtilities.dp(6);
+        mRect.set(0, y, w, y + h);
         mPath.addRoundRect(mRect, rad, rad, Path.Direction.CW);
         canvas.clipPath(mPath);
         super.dispatchDraw(canvas);

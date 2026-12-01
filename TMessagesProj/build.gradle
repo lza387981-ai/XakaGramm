@@ -1,31 +1,4 @@
-import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
-
-apply plugin: 'com.android.library'
-apply plugin: 'org.telegram.build-plugin'
-apply plugin: 'idea'
-
-idea {
-    module {
-        excludeDirs += [
-            file('jni/td'),
-            file('jni/third_party/absl'),
-            file('jni/third_party/boringssl'),
-            file('jni/third_party/dav1d'),
-            file('jni/third_party/ffmpeg'),
-            file('jni/third_party/libvpx'),
-            file('jni/third_party/libyuv'),
-            file('jni/third_party/openh264'),
-            file('jni/third_party/xiph'),
-            file('jni/third_party/wamr'),
-            file('jni/third_party/libprisma'),
-            file('jni/third_party/boost-regex'),
-            file('jni/tgcalls'),
-            file('jni/tlottie'),
-            file('jni/voip/webrtc'),
-            file('jni/sqlite')
-        ]
-    }
-}
+apply plugin: 'com.android.application'
 
 repositories {
     mavenCentral()
@@ -42,239 +15,224 @@ configurations.all {
 }
 
 dependencies {
-    implementation 'androidx.core:core:1.16.0'
+    implementation 'androidx.core:core:1.10.0'
     implementation 'androidx.palette:palette:1.0.0'
     implementation 'androidx.exifinterface:exifinterface:1.3.6'
     implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'
+    implementation 'androidx.multidex:multidex:2.0.1'
     implementation "androidx.sharetarget:sharetarget:1.2.0"
-    implementation 'androidx.interpolator:interpolator:1.0.0'
-    implementation 'androidx.biometric:biometric:1.1.0'
-    implementation 'androidx.webkit:webkit:1.14.0'
-
-    implementation 'com.google.android.gms:play-services-cast-framework:21.4.0'
-    implementation "androidx.mediarouter:mediarouter:1.7.0"
-    implementation 'com.google.zxing:core:3.5.4'
-    implementation 'com.neovisionaries:nv-websocket-client:2.14'
-
-    implementation 'androidx.car.app:app:1.4.0'
-    implementation 'androidx.car.app:app-projected:1.4.0'
-    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+    implementation 'com.google.android.gms:play-services-measurement:21.3.0'
 
     compileOnly 'org.checkerframework:checker-qual:2.5.2'
-    compileOnly 'org.checkerframework:checker-compat-qual:2.5.0'
+    compileOnly 'org.checkerframework:checker-compat-qual:2.5.5'
 
+    implementation platform('com.google.firebase:firebase-bom:32.1.0')
+    implementation 'com.google.firebase:firebase-crashlytics'
+    implementation 'com.google.firebase:firebase-analytics'
+    implementation 'com.google.firebase:firebase-messaging:23.1.2'
+    implementation 'com.google.firebase:firebase-config:21.4.0'
+    implementation 'com.google.firebase:firebase-datatransport:18.1.8'
+    implementation 'com.google.firebase:firebase-appindexing:20.0.0'
     implementation 'com.google.android.gms:play-services-maps:18.1.0'
-    implementation 'com.google.android.gms:play-services-auth:20.4.0'
+    implementation 'com.google.android.gms:play-services-auth:20.5.0'
     implementation 'com.google.android.gms:play-services-vision:20.1.3'
     implementation 'com.google.android.gms:play-services-wearable:18.0.0'
     implementation 'com.google.android.gms:play-services-location:21.0.1'
     implementation 'com.google.android.gms:play-services-wallet:19.1.0'
     implementation 'com.googlecode.mp4parser:isoparser:1.0.6'
     implementation 'com.stripe:stripe-android:2.0.2'
-    implementation 'com.google.mlkit:language-id:17.0.6'
-    implementation 'com.android.billingclient:billing:8.0.0'
-    implementation 'com.google.code.gson:gson:2.11.0'
-    implementation 'com.google.guava:guava:31.1-android'
-    implementation 'com.google.android.play:integrity:1.3.0'
-    implementation 'com.google.android.gms:play-services-safetynet:18.0.1'
+    implementation 'com.google.mlkit:language-id:16.1.1'
+    implementation 'com.android.billingclient:billing:5.2.0'
+    implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'com.google.guava:guava:32.0.0-jre'
 
-    implementation 'com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1'
-    implementation 'com.google.android.gms:play-services-mlkit-image-labeling:16.0.8'
+    def camerax_version = '1.3.0-alpha07'
+    implementation "androidx.camera:camera-camera2:${camerax_version}"
+    implementation "androidx.camera:camera-core:${camerax_version}"
+    implementation "androidx.camera:camera-extensions:${camerax_version}"
+    implementation "androidx.camera:camera-lifecycle:${camerax_version}"
+    implementation "androidx.camera:camera-view:${camerax_version}"
+    implementation "androidx.camera:camera-video:${camerax_version}"
+    implementation 'androidx.interpolator:interpolator:1.0.0'
 
-    // Pinned: firebase-pnv alone would pull credentials 1.5.0 (passkeys were built on 1.6.0-alpha04).
-    implementation "androidx.credentials:credentials:1.6.0-alpha04"
-    implementation "androidx.credentials:credentials-play-services-auth:1.6.0-alpha04"
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.3'
 
-    // 34.19.0 is the last BoM for minSdk 23: BoM 35.x requires minSdk 24 (33.16.0 was the last for Android 5).
-    api platform('com.google.firebase:firebase-bom:34.19.0')
-    implementation 'com.google.firebase:firebase-messaging'
-    implementation "com.google.firebase:firebase-pnv"
-    implementation 'com.google.firebase:firebase-appindexing:20.0.0'
+    // AyuGram deps
 
-    implementation "io.noties.markwon:core:4.6.2"
-    implementation "io.noties.markwon:ext-strikethrough:4.6.2"
-    implementation "io.noties.markwon:ext-tables:4.6.2"
-    implementation "io.noties.markwon:html:4.6.2"
-    implementation "io.noties.markwon:inline-parser:4.6.2"
-    implementation("io.noties.markwon:ext-latex:4.6.2") {
-        exclude group: 'ru.noties', module: 'jlatexmath-android'
-    }
+    // ~ Database deps
+    def room_version = "2.5.2"
+    implementation "androidx.room:room-runtime:$room_version"
+    annotationProcessor "androidx.room:room-compiler:$room_version"
 
-    api project(":TMessagesProj_Modules:media3:media-lib-exoplayer")
-    api project(":TMessagesProj_Modules:media3:media-lib-exoplayer-dash")
-    api project(":TMessagesProj_Modules:media3:media-lib-exoplayer-hls")
-    api project(":TMessagesProj_Modules:media3:media-lib-decoder-ffmpeg")
-    api project(":TMessagesProj_Modules:media3:media-lib-session")
-    api project(':jlatexmath')
+    // ~ AyuGram Sync deps
+    implementation "dev.gustavoavila:java-android-websocket-client:2.0.2"
+    implementation "com.squareup.okhttp3:okhttp:4.10.0"
 
-//    implementation 'com.google.mlkit:translate:17.0.3'
-
-    implementation 'com.google.android.recaptcha:recaptcha:18.7.1'
-
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    implementation files('libs/libgsaverification-client.aar')
 }
 
+def isPmBuild = "false"
+def abis = [9: 'universal', 1: 'armeabi-v7a', 5: 'arm64-v8a', 2: 'x86', 6: 'x86_64']
+
 android {
-    compileSdkVersion 36
-    buildToolsVersion '36.0.0'
-    ndkVersion "27.2.12479018"
+    compileSdkVersion 33
+    buildToolsVersion '33.0.1'
+    ndkVersion "21.4.7075529"
+    namespace 'org.telegram.messenger'
 
+    defaultConfig.applicationId = APP_PACKAGE
+    defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
 
-    externalNativeBuild {
-        cmake {
-            path 'jni/CMakeLists.txt'
+    Properties localProperties = new Properties()
+    if (project.rootProject.file('API_KEYS').exists()) {
+        localProperties.load(project.rootProject.file('API_KEYS').newDataInputStream())
+    }
+
+    defaultConfig {
+        minSdkVersion 21
+        targetSdkVersion 33
+        versionName APP_VERSION_NAME
+
+        // Obtain your own keys at: https://core.telegram.org/api/obtaining_api_id
+        buildConfigField 'int', 'APP_ID', localProperties.getProperty("APP_ID")
+        buildConfigField 'String', 'APP_HASH', localProperties.getProperty("APP_HASH")
+        buildConfigField 'String', 'AYU_VERSION', '"' + new Date().format("yyyyMMdd") + '"'
+
+        // Google Console: https://console.cloud.google.com/google/maps-apis/credentials
+        resValue 'string', 'MAPS_V2_API', localProperties.getProperty("MAPS_V2_API")
+
+        externalNativeBuild {
+            cmake {
+                version '3.10.2'
+                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-21'
+            }
+        }
+
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments += ["room.schemaLocation": "$projectDir/schemas".toString()]
+            }
         }
     }
 
-    // IWidgetEngine: the widget engine's isolated process (WidgetEngineService).
-    buildFeatures {
-        aidl true
+    externalNativeBuild.cmake.path 'jni/CMakeLists.txt'
+
+    sourceSets.main {
+        jniLibs.srcDirs = ['jni']
+        //jniLibs.srcDir 'libs'
+        //jni.srcDirs = []
+        res.srcDirs = ['src/main/res', 'src/main/res-solar', 'src/main/res-tabs']
     }
 
-    lintOptions {
-        disable 'MissingTranslation'
-        disable 'ExtraTranslation'
-        disable 'BlockedPrivateApi'
+    lint {
+        checkReleaseBuilds false
+        disable 'MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi'
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
 
         coreLibraryDesugaringEnabled true
     }
 
-    defaultConfig {
-        minSdkVersion 23
-        targetSdkVersion 36
-
-        vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
-
-        multiDexEnabled true
-
-        externalNativeBuild {
-            cmake {
-                version '3.22.1'
-                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
-                targets 'tmessages.49', 'twidget'
-            }
+    signingConfigs {
+        release {
+            storeFile file("config/extera.jks")
+            storePassword localProperties.getProperty("SIGNING_KEY_STORE_PASSWORD")
+            keyAlias localProperties.getProperty("SIGNING_KEY_ALIAS")
+            keyPassword localProperties.getProperty("SIGNING_KEY_PASSWORD")
         }
     }
+
+    packagingOptions.exclude 'META-INF/DEPENDENCIES'
 
     buildTypes {
         debug {
-            jniDebuggable true
+            debuggable true
+            jniDebuggable false
+            signingConfig signingConfigs.release
+            minifyEnabled false
             shrinkResources false
             multiDexEnabled true
+            zipAlignEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             ndk.debugSymbolLevel = 'FULL'
-            buildConfigField "String", "BUILD_VERSION_STRING", "\"" + APP_VERSION_NAME + "\""
-            buildConfigField "String", "BETA_URL", "\"" + getProps("BETA_PRIVATE_URL") + "\""
             buildConfigField "boolean", "DEBUG_VERSION", "true"
-            buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "true"
-            buildConfigField "boolean", "BUNDLE", "false"
-            buildConfigField "int", "VERSION_NUM", "0"
-        }
-
-        HA_private {
-            matchingFallbacks = ['release']
-            jniDebuggable false
-            multiDexEnabled true
-            ndk.debugSymbolLevel = 'FULL'
-            buildConfigField "String", "BUILD_VERSION_STRING", "\"" + APP_VERSION_NAME + "\""
-            buildConfigField "String", "BETA_URL", "\"" + getProps("BETA_PRIVATE_URL") + "\""
-            buildConfigField "boolean", "DEBUG_VERSION", "true"
-            buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "true"
-            buildConfigField "boolean", "BUNDLE", "false"
-            buildConfigField "int", "VERSION_NUM", "1"
-        }
-
-        HA_public {
-            matchingFallbacks = ['release']
-            jniDebuggable false
-            multiDexEnabled true
-            ndk.debugSymbolLevel = 'FULL'
-            buildConfigField "String", "BUILD_VERSION_STRING", "\"" + APP_VERSION_NAME + "\""
-            buildConfigField "String", "BETA_URL", "\"" + getProps("BETA_PUBLIC_URL") + "\""
-            buildConfigField "boolean", "DEBUG_VERSION", "true"
-            buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "false"
-            buildConfigField "boolean", "BUNDLE", "false"
-            buildConfigField "int", "VERSION_NUM", "4"
-        }
-
-        HA_hardcore {
-            matchingFallbacks = ['release']
-            jniDebuggable false
-            multiDexEnabled true
-            ndk.debugSymbolLevel = 'FULL'
-            buildConfigField "String", "BUILD_VERSION_STRING", "\"" + APP_VERSION_NAME + "\""
-            buildConfigField "String", "BETA_URL", "\"" + getProps("BETA_HARDCORE_URL") + "\""
-            buildConfigField "boolean", "DEBUG_VERSION", "true"
-            buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "true"
-            buildConfigField "boolean", "BUNDLE", "false"
-            buildConfigField "int", "VERSION_NUM", "5"
-        }
-
-        standalone {
-            matchingFallbacks = ['release']
-            jniDebuggable false
-            multiDexEnabled true
-            ndk.debugSymbolLevel = 'FULL'
-            buildConfigField "String", "BUILD_VERSION_STRING", "\"" + APP_VERSION_NAME + "\""
-            buildConfigField "String", "BETA_URL", "\"\""
-            buildConfigField "boolean", "DEBUG_VERSION", "false"
-            buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "false"
-            buildConfigField "boolean", "BUNDLE", "false"
-            buildConfigField "int", "VERSION_NUM", "6"
+            buildConfigField "boolean", "IS_PM_BUILD", isPmBuild
         }
 
         release {
+            debuggable false
             jniDebuggable false
-            shrinkResources false
+            signingConfig signingConfigs.release
+            minifyEnabled true
+            shrinkResources true
             multiDexEnabled true
+            zipAlignEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             ndk.debugSymbolLevel = 'FULL'
-            buildConfigField "String", "BUILD_VERSION_STRING", "\"" + APP_VERSION_NAME + "\""
-            buildConfigField "String", "BETA_URL", "\"\""
             buildConfigField "boolean", "DEBUG_VERSION", "false"
-            buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "false"
-            buildConfigField "boolean", "BUNDLE", "false"
-            buildConfigField "int", "VERSION_NUM", "7"
+            buildConfigField "boolean", "IS_PM_BUILD", isPmBuild
         }
     }
 
-    namespace 'org.telegram.messenger'
-}
+    flavorDimensions "minApi"
 
-
-def getProps(String propName) {
-    def propsFile = rootProject.file('local.properties')
-    if (propsFile.exists()) {
-        def props = new Properties()
-        props.load(new FileInputStream(propsFile))
-        return props[propName]
-    } else {
-        return "";
+    productFlavors {
+        armv7 {
+            ndk.abiFilters "armeabi-v7a"
+            ext.abiVersionCode = 1
+        }
+        x86 {
+            ndk.abiFilters "x86"
+            ext.abiVersionCode = 2
+        }
+        arm64 {
+            ndk.abiFilters "arm64-v8a"
+            ext.abiVersionCode = 5
+        }
+        x64 {
+            ndk.abiFilters "x86_64"
+            ext.abiVersionCode = 6
+        }
+        afat {
+            ndk.abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+            sourceSets.release.manifest.srcFile 'config/release/AndroidManifest.xml'
+            ext.abiVersionCode = 9
+        }
+        beta {
+            ndk.abiFilters "armeabi-v7a", "arm64-v8a"
+            sourceSets.debug.manifest.srcFile 'config/debug/AndroidManifest.xml'
+            ext.abiVersionCode = 9
+        }
     }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            def buildType = variant.productFlavors[0].name == "beta" ? "beta-" : ""
+            def date = new Date()
+            def formattedDate = date.format('ddMMyyyy')
+            def abi = abis.get(variant.productFlavors.get(0).abiVersionCode)
+
+            outputFileName = "ayuGram-${buildType}${abi}-${formattedDate}.apk"
+            output.versionCodeOverride = defaultConfig.versionCode * (isPmBuild == "true" ? 100 : 10) + variant.productFlavors.get(0).abiVersionCode
+        }
+    }
+
+    variantFilter { variant ->
+        def names = variant.flavors*.name
+        setIgnore(variant.buildType.name != "debug" && names.contains("beta") || variant.buildType.name != "release" && !names.contains("beta"))
+    }
+
+    bundle.language.enableSplit false
+    dependenciesInfo.includeInApk false
 }
+
+// AyuGram: kotlin fix...
+configurations.implementation {
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+}
+
 apply plugin: 'com.google.gms.google-services'
-
-task checkVisibility {
-    doFirst {
-        def isPrivateBuild = project.gradle.startParameter.taskNames.find {
-            it.contains("HA_private") || it.contains("HA_hardcore") || it.contains("Debug") || it.contains("Release")
-        }
-        def isPublicAllowed = !project.hasProperty("IS_PRIVATE") || !project.property("IS_PRIVATE").toBoolean()
-        if (!isPrivateBuild && !isPublicAllowed) {
-            throw new GradleException("Building public version of private code!")
-        }
-    }
-    doLast {
-        if (project.gradle.startParameter.taskNames.find { it.contains("HA_public") }) {
-            def privateBuild = file("${projectDir}_AppHockeyApp/afat/HA_private/Telegram-Beta.apk")
-            if (privateBuild.exists()) {
-                privateBuild.delete()
-            }
-        }
-    }
-}
-
-preBuild.dependsOn checkVisibility
+apply plugin: 'com.google.firebase.crashlytics'

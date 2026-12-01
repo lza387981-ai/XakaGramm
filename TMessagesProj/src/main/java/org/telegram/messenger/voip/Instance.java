@@ -1,8 +1,6 @@
 package org.telegram.messenger.voip;
 
-import androidx.annotation.OptIn;
-import androidx.media3.common.util.UnstableApi;
-import androidx.media3.common.util.Util;
+import com.google.android.exoplayer2.util.Util;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -13,9 +11,11 @@ import org.webrtc.ContextUtils;
 import org.webrtc.VideoSink;
 
 import java.util.Arrays;
+import java.util.List;
 
-@OptIn(markerClass = UnstableApi.class)
 public final class Instance {
+
+    public static final List<String> AVAILABLE_VERSIONS = Arrays.asList("2.4.4", "2.7.7", "5.0.0", "6.0.0", "7.0.0", "8.0.0", "9.0.0", "10.0.0", "11.0.0");
 
     public static final int AUDIO_STATE_MUTED = 0;
     public static final int AUDIO_STATE_ACTIVE = 1;
@@ -115,6 +115,11 @@ public final class Instance {
     public static int getConnectionMaxLayer() {
         return 92;
     }
+
+    public static String getVersion() {
+        return instance != null ? instance.getVersion() : null;
+    }
+
     private static void checkHasDelegate() {
         if (instance == null) {
             throw new IllegalStateException("tgvoip version is not set");
@@ -151,23 +156,8 @@ public final class Instance {
         public final String statsLogPath;
         public final int maxApiLayer;
         public final boolean enableSm;
-        public final String customParameters;
 
-        public Config(
-            double initializationTimeout,
-            double receiveTimeout,
-            int dataSaving,
-            boolean enableP2p,
-            boolean enableAec,
-            boolean enableNs,
-            boolean enableAgc,
-            boolean enableCallUpgrade,
-            boolean enableSm,
-            String logPath,
-            String statsLogPath,
-            int maxApiLayer,
-            String customParameters
-        ) {
+        public Config(double initializationTimeout, double receiveTimeout, int dataSaving, boolean enableP2p, boolean enableAec, boolean enableNs, boolean enableAgc, boolean enableCallUpgrade, boolean enableSm, String logPath, String statsLogPath, int maxApiLayer) {
             this.initializationTimeout = initializationTimeout;
             this.receiveTimeout = receiveTimeout;
             this.dataSaving = dataSaving;
@@ -180,7 +170,6 @@ public final class Instance {
             this.statsLogPath = statsLogPath;
             this.maxApiLayer = maxApiLayer;
             this.enableSm = enableSm;
-            this.customParameters = customParameters;
         }
 
         @Override
@@ -198,7 +187,6 @@ public final class Instance {
                     ", statsLogPath='" + statsLogPath + '\'' +
                     ", maxApiLayer=" + maxApiLayer +
                     ", enableSm=" + enableSm +
-                    ", customParameters=" + customParameters +
                     '}';
         }
     }

@@ -16,8 +16,8 @@ import org.telegram.messenger.AndroidUtilities;
 
 public class CircularProgressDrawable extends Drawable {
 
-    public float size = AndroidUtilities.dp(18);
-    public float thickness = AndroidUtilities.dp(2.25f);
+    private float size = AndroidUtilities.dp(18);
+    private float thickness = AndroidUtilities.dp(2.25f);
 
     public CircularProgressDrawable() {
         this(0xffffffff);
@@ -32,7 +32,7 @@ public class CircularProgressDrawable extends Drawable {
     }
 
     private long start = -1;
-    public static final FastOutSlowInInterpolator interpolator = new FastOutSlowInInterpolator();
+    private static final FastOutSlowInInterpolator interpolator = new FastOutSlowInInterpolator();
     private float[] segment = new float[2];
     private void updateSegment() {
         final long now = SystemClock.elapsedRealtime();
@@ -51,8 +51,6 @@ public class CircularProgressDrawable extends Drawable {
 
     private final Paint paint = new Paint(); {
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeJoin(Paint.Join.ROUND);
     }
 
     private float angleOffset;
@@ -110,15 +108,5 @@ public class CircularProgressDrawable extends Drawable {
     @Override
     public int getOpacity() {
         return PixelFormat.TRANSPARENT;
-    }
-
-    @Override
-    public int getIntrinsicWidth() {
-        return (int) (size + thickness);
-    }
-
-    @Override
-    public int getIntrinsicHeight() {
-        return (int) (size + thickness);
     }
 }

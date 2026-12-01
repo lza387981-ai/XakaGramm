@@ -5,20 +5,17 @@ import android.os.Build;
 import android.text.Editable;
 import android.text.Html;
 import android.text.Spannable;
-import android.text.SpannableStringBuilder;
+import android.text.SpannableString;
 import android.text.Spanned;
-import android.text.TextUtils;
 import android.text.style.StrikethroughSpan;
 import android.text.style.StyleSpan;
 import android.text.style.URLSpan;
 import android.text.style.UnderlineSpan;
 
-import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.AnimatedEmojiSpan;
-import org.telegram.ui.Components.QuoteSpan;
 import org.telegram.ui.Components.URLSpanReplacement;
 import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
@@ -33,8 +30,6 @@ public class CopyUtilities {
 
     private final static int TYPE_SPOILER = 0;
     private final static int TYPE_MONO = 1;
-    private final static int TYPE_QUOTE = 2;
-    private final static int TYPE_COLLAPSE = 3;
 
     public static Spannable fromHTML(String html) {
         Spanned spanned;
@@ -54,8 +49,6 @@ public class CopyUtilities {
 
         Object[] spans = spanned.getSpans(0, spanned.length(), Object.class);
         ArrayList<TLRPC.MessageEntity> entities = new ArrayList<>(spans.length);
-        ArrayList<ParsedSpan> codes = new ArrayList<>();
-        ArrayList<ParsedSpan> quotes = new ArrayList<>();
         for (int i = 0; i < spans.length; ++i) {
             Object span = spans[i];
             int start = spanned.getSpanStart(span);
@@ -77,13 +70,7 @@ public class CopyUtilities {
                 if (parsedSpan.type == TYPE_SPOILER) {
                     entities.add(setEntityStartEnd(new TLRPC.TL_messageEntitySpoiler(), start, end));
                 } else if (parsedSpan.type == TYPE_MONO) {
-                    if (!TextUtils.isEmpty(parsedSpan.lng)) {
-                        codes.add(parsedSpan);
-                    } else {
-                        entities.add(setEntityStartEnd(new TLRPC.TL_messageEntityPre(), start, end));
-                    }
-                } else if (parsedSpan.type == TYPE_QUOTE || parsedSpan.type == TYPE_COLLAPSE) {
-                    quotes.add(parsedSpan);
+                    entities.add(setEntityStartEnd(new TLRPC.TL_messageEntityPre(), start, end));
                 }
             } else if (span instanceof AnimatedEmojiSpan) {
                 TLRPC.TL_messageEntityCustomEmoji entity = new TLRPC.TL_messageEntityCustomEmoji();
@@ -93,7 +80,7 @@ public class CopyUtilities {
             }
         }
 
-        SpannableStringBuilder spannable = new SpannableStringBuilder(spanned.toString());
+        SpannableString spannable = new SpannableString(spanned.toString());
         MediaDataController.addTextStyleRuns(entities, spannable, spannable);
         for (int i = 0; i < spans.length; ++i) {
             Object span = spans[i];
@@ -110,25 +97,6 @@ public class CopyUtilities {
             }
         }
         MediaDataController.addAnimatedEmojiSpans(entities, spannable, null);
-        for (int i = 0; i < codes.size(); ++i) {
-            ParsedSpan span = codes.get(i);
-            final int start = spanned.getSpanStart(span);
-            final int end = spanned.getSpanEnd(span);
-            spannable.setSpan(new CodeHighlighting.Span(true, 0, null, span.lng, spannable.subSequence(start, end).toString()), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-//            CodeHighlighting.highlight(
-//                spannable,
-//                spanned.getSpanStart(span),
-//                spanned.getSpanEnd(span),
-//                span.lng,
-//                0,
-//                null,
-//                false
-//            );
-        }
-        for (int i = 0; i < quotes.size(); ++i) {
-            ParsedSpan span = quotes.get(i);
-            QuoteSpan.putQuoteToEditable(spannable, spanned.getSpanStart(span), spanned.getSpanEnd(span), span.type == TYPE_COLLAPSE);
-        }
         return spannable;
     }
 
@@ -274,10 +242,7 @@ public class CopyUtilities {
                 }
             } else if (tag.equals("pre")) {
                 if (opening) {
-                    String lang = HTMLTagAttributesHandler.getValue(attributes, "language");
-                    if (lang == null) lang = HTMLTagAttributesHandler.getValue(attributes, "lang");
-                    if (lang == null) lang = HTMLTagAttributesHandler.getValue(attributes, "lng");
-                    output.setSpan(new ParsedSpan(TYPE_MONO, lang), output.length(), output.length(), Spanned.SPAN_MARK_MARK);
+                    output.setSpan(new ParsedSpan(TYPE_MONO), output.length(), output.length(), Spanned.SPAN_MARK_MARK);
                     return true;
                 } else {
                     ParsedSpan obj = getLast(output, ParsedSpan.class, TYPE_MONO);
@@ -290,53 +255,8 @@ public class CopyUtilities {
                         return true;
                     }
                 }
-            } else if (tag.equals("blockquote")) {
-                if (opening) {
-                    final String className = HTMLTagAttributesHandler.getValue(attributes, "class");
-                    final boolean collapsed = HTMLTagAttributesHandler.getValue(attributes, "data-collapsed") != null
-                            || className != null && className.contains("telegram-collapsed-quote");
-                    output.setSpan(new ParsedSpan(collapsed ? TYPE_COLLAPSE : TYPE_QUOTE), output.length(), output.length(), Spanned.SPAN_MARK_MARK);
-                    return true;
-                } else {
-                    ParsedSpan obj = getLastQuote(output);
-                    if (obj != null) {
-                        int where = output.getSpanStart(obj);
-                        output.removeSpan(obj);
-                        if (where != output.length()) {
-                            output.setSpan(obj, where, output.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        }
-                        return true;
-                    }
-                }
-            } else if (tag.equals("details")) {
-                if (opening) {
-                    output.setSpan(new ParsedSpan(TYPE_COLLAPSE), output.length(), output.length(), Spanned.SPAN_MARK_MARK);
-                    return true;
-                } else {
-                    ParsedSpan obj = getLast(output, ParsedSpan.class, TYPE_COLLAPSE);
-                    if (obj != null) {
-                        int where = output.getSpanStart(obj);
-                        output.removeSpan(obj);
-                        if (where != output.length()) {
-                            output.setSpan(obj, where, output.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        }
-                        return true;
-                    }
-                }
             }
             return false;
-        }
-
-        private ParsedSpan getLastQuote(Editable text) {
-            ParsedSpan[] objs = text.getSpans(0, text.length(), ParsedSpan.class);
-            for (int i = objs.length - 1; i >= 0; i--) {
-                final ParsedSpan obj = objs[i];
-                if (text.getSpanFlags(obj) == Spannable.SPAN_MARK_MARK
-                        && (obj.type == TYPE_QUOTE || obj.type == TYPE_COLLAPSE)) {
-                    return obj;
-                }
-            }
-            return null;
         }
 
         private <T> T getLast(Editable text, Class<T> kind) {
@@ -370,15 +290,9 @@ public class CopyUtilities {
 
     private static class ParsedSpan {
         final int type;
-        final String lng;
 
         private ParsedSpan(int type) {
             this.type = type;
-            this.lng = null;
-        }
-        private ParsedSpan(int type, String lng) {
-            this.type = type;
-            this.lng = lng;
         }
     }
 }

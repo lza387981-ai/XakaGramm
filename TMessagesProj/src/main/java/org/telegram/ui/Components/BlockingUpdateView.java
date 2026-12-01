@@ -6,10 +6,12 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.text.SpannableStringBuilder;
 import android.util.TypedValue;
@@ -21,9 +23,12 @@ import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.core.content.FileProvider;
+
+import com.radolyn.ayugram.AyuConstants;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
-import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
@@ -31,16 +36,17 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.voip.CellFlickerDrawable;
 
+import java.io.File;
 import java.util.Locale;
 
-public class BlockingUpdateView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, Theme.Colorable {
+public class BlockingUpdateView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
     private TextView textView;
     private TextView acceptTextView;
@@ -58,12 +64,12 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
 
     public BlockingUpdateView(final Context context) {
         super(context);
-        ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite);
+        setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
-        int top = Build.VERSION.SDK_INT >= 21 ? (int) (AndroidUtilities.statusBarHeight / AndroidUtilities.density) : 0;
+        int top = (int) (AndroidUtilities.statusBarHeight / AndroidUtilities.density);
 
         FrameLayout view = new FrameLayout(context);
-        addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(176) + (Build.VERSION.SDK_INT >= 21 ? AndroidUtilities.statusBarHeight : 0)));
+        addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(176) + AndroidUtilities.statusBarHeight));
 
         RLottieImageView imageView = new RLottieImageView(context);
         imageView.setAnimation(R.raw.qr_code_logo, 108, 108);
@@ -92,16 +98,16 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         scrollView.addView(container);
 
         TextView titleTextView = new TextView(context);
-        ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
+        titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         titleTextView.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
-        titleTextView.setTypeface(AndroidUtilities.bold());
-        titleTextView.setText(LocaleController.getString(R.string.UpdateTelegram));
+        titleTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
+        titleTextView.setText(LocaleController.getString("UpdateTelegram", R.string.UpdateTelegram));
         container.addView(titleTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
 
         textView = new TextView(context);
-        ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText);
-        ThemeBind.linkTextColor(textView, Theme.key_windowBackgroundWhiteLinkText);
+        textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        textView.setLinkTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteLinkText));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         textView.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
         textView.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
@@ -141,28 +147,22 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         acceptButton.setPadding(AndroidUtilities.dp(34), 0, AndroidUtilities.dp(34), 0);
         addView(acceptButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 46, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 45));
         acceptButton.setOnClickListener(view1 -> {
-            if (ApplicationLoader.isStandaloneBuild() || BuildVars.DEBUG_VERSION) {
-                if (!ApplicationLoader.applicationLoaderInstance.checkApkInstallPermissions(getContext())) {
-                    return;
+            if (!checkApkInstallPermissions(getContext())) {
+                return;
+            }
+            if (appUpdate.document instanceof TLRPC.TL_document) {
+                if (!openApkInstall((Activity) getContext(), appUpdate.document)) {
+                    FileLoader.getInstance(accountNum).loadFile(appUpdate.document, "update", FileLoader.PRIORITY_HIGH, 1);
+                    showProgress(true);
                 }
-                if (appUpdate.document instanceof TLRPC.TL_document) {
-                    if (!ApplicationLoader.applicationLoaderInstance.openApkInstall((Activity) getContext(), appUpdate.document)) {
-                        FileLoader.getInstance(accountNum).loadFile(appUpdate.document, "update", FileLoader.PRIORITY_HIGH, 1);
-                        showProgress(true);
-                    }
-                } else if (appUpdate.url != null) {
-                    Browser.openUrl(getContext(), appUpdate.url);
-                }
-            } else if (BuildVars.isHuaweiStoreApp()){
-                Browser.openUrl(context, BuildVars.HUAWEI_STORE_URL);
-            } else {
-                Browser.openUrl(context, BuildVars.PLAYSTORE_APP_URL);
+            } else if (appUpdate.url != null) {
+                Browser.openUrl(getContext(), appUpdate.url);
             }
         });
 
         acceptTextView = new TextView(context);
         acceptTextView.setGravity(Gravity.CENTER);
-        acceptTextView.setTypeface(AndroidUtilities.bold());
+        acceptTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         acceptTextView.setTextColor(0xffffffff);
         acceptTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         acceptButton.addView(acceptTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
@@ -211,7 +211,7 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
             String location = (String) args[0];
             if (fileName != null && fileName.equals(location)) {
                 showProgress(false);
-                ApplicationLoader.applicationLoaderInstance.openApkInstall((Activity) getContext(), appUpdate.document);
+                openApkInstall((Activity) getContext(), appUpdate.document);
             }
         } else if (id == NotificationCenter.fileLoadFailed) {
             String location = (String) args[0];
@@ -229,7 +229,39 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         }
     }
 
+    public static boolean checkApkInstallPermissions(final Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ApplicationLoader.applicationContext.getPackageManager().canRequestPackageInstalls()) {
+            AlertsCreator.createApkRestrictedDialog(context, null).show();
+            return false;
+        }
+        return true;
+    }
 
+    public static boolean openApkInstall(Activity activity, TLRPC.Document document) {
+        boolean exists = false;
+        try {
+            String fileName = FileLoader.getAttachFileName(document);
+            File f = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(document, true);
+            if (exists = f.exists()) {
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                if (Build.VERSION.SDK_INT >= 24) {
+                    intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), "application/vnd.android.package-archive");
+                } else {
+                    intent.setDataAndType(Uri.fromFile(f), "application/vnd.android.package-archive");
+                }
+                try {
+                    activity.startActivityForResult(intent, 500);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return exists;
+    }
 
     private void showProgress(final boolean show) {
         if (progressAnimation != null) {
@@ -295,17 +327,17 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         MessageObject.addEntitiesToText(builder, update.entities, false, false, false, false);
         textView.setText(builder);
         if (update.document instanceof TLRPC.TL_document) {
-            acceptTextView.setText(LocaleController.getString(R.string.Update) + String.format(Locale.US, " (%1$s)", AndroidUtilities.formatFileSize(update.document.size)));
+            acceptTextView.setText(LocaleController.getString("Update", R.string.Update) + String.format(Locale.US, " (%1$s)", AndroidUtilities.formatFileSize(update.document.size)));
         } else {
-            acceptTextView.setText(LocaleController.getString(R.string.Update));
+            acceptTextView.setText(LocaleController.getString("Update", R.string.Update));
         }
-        NotificationCenter.getInstance(accountNum).addWeakObserver(this, NotificationCenter.fileLoaded);
-        NotificationCenter.getInstance(accountNum).addWeakObserver(this, NotificationCenter.fileLoadFailed);
-        NotificationCenter.getInstance(accountNum).addWeakObserver(this, NotificationCenter.fileLoadProgressChanged);
-        if (check && ApplicationLoader.isStandaloneBuild()) {
+        NotificationCenter.getInstance(accountNum).addObserver(this, NotificationCenter.fileLoaded);
+        NotificationCenter.getInstance(accountNum).addObserver(this, NotificationCenter.fileLoadFailed);
+        NotificationCenter.getInstance(accountNum).addObserver(this, NotificationCenter.fileLoadProgressChanged);
+        if (check) {
             TLRPC.TL_help_getAppUpdate req = new TLRPC.TL_help_getAppUpdate();
             try {
-                req.source = ApplicationLoader.applicationContext.getPackageManager().getInstallerPackageName(ApplicationLoader.applicationContext.getPackageName());
+                req.source = AyuConstants.BUILD_STORE_PACKAGE;
             } catch (Exception ignore) {
 
             }
@@ -327,34 +359,6 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
 
     Drawable gradientDrawableTop = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {Theme.getColor(Theme.key_windowBackgroundWhite), Color.TRANSPARENT });
     Drawable gradientDrawableBottom = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[] {Theme.getColor(Theme.key_windowBackgroundWhite), Color.TRANSPARENT });
-
-    private boolean themeColorsApplied;
-    private int lastGradientColor, lastEdgeEffectColor;
-
-    @Override
-    public void updateColors() {
-        try {
-            final int color = Theme.getColor(Theme.key_windowBackgroundWhite);
-            if (!themeColorsApplied || color != lastGradientColor) {
-                lastGradientColor = color;
-                if (gradientDrawableTop instanceof GradientDrawable) {
-                    ((GradientDrawable) gradientDrawableTop).setColors(new int[] {color, Color.TRANSPARENT });
-                }
-                if (gradientDrawableBottom instanceof GradientDrawable) {
-                    ((GradientDrawable) gradientDrawableBottom).setColors(new int[] {color, Color.TRANSPARENT });
-                }
-            }
-            final int edgeColor = Theme.getColor(Theme.key_actionBarDefault);
-            if (scrollView != null && (!themeColorsApplied || edgeColor != lastEdgeEffectColor)) {
-                lastEdgeEffectColor = edgeColor;
-                AndroidUtilities.setScrollViewEdgeEffectColor(scrollView, edgeColor);
-            }
-            themeColorsApplied = true;
-            invalidate();
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-    }
 
     @Override
     protected void dispatchDraw(Canvas canvas) {

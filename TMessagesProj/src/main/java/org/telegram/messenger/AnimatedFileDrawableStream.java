@@ -1,8 +1,5 @@
 package org.telegram.messenger;
 
-import androidx.media3.exoplayer.ExoPlayer;
-
-
 import org.telegram.tgnet.TLRPC;
 
 import java.util.concurrent.CountDownLatch;
@@ -27,14 +24,14 @@ public class AnimatedFileDrawableStream implements FileLoadOperationStream {
     private int debugCanceledCount;
     private boolean debugReportSend;
 
-    public AnimatedFileDrawableStream(TLRPC.Document d, ImageLocation l, Object p, int a, boolean prev, int loadingPriority, int cacheType) {
+    public AnimatedFileDrawableStream(TLRPC.Document d, ImageLocation l, Object p, int a, boolean prev, int loadingPriority) {
         document = d;
         location = l;
         parentObject = p;
         currentAccount = a;
         preview = prev;
         this.loadingPriority = loadingPriority;
-        loadOperation = FileLoader.getInstance(currentAccount).loadStreamFile(this, document, location, parentObject, 0, preview, loadingPriority, cacheType);
+        loadOperation = FileLoader.getInstance(currentAccount).loadStreamFile(this, document, location, parentObject, 0, preview, loadingPriority);
     }
 
     public boolean isFinishedLoadingFile() {
@@ -51,7 +48,11 @@ public class AnimatedFileDrawableStream implements FileLoadOperationStream {
                 debugCanceledCount++;
                 if (!debugReportSend && debugCanceledCount > 200) {
                     debugReportSend = true;
-                    FileLog.e(new RuntimeException("infinity stream reading!!!"));
+                    if (BuildVars.DEBUG_PRIVATE_VERSION) {
+                        throw new RuntimeException("infinity stream reading!!!");
+                    } else {
+                        FileLog.e(new RuntimeException("infinity stream reading!!!"));
+                    }
                 }
                 return 0;
             }
@@ -103,7 +104,7 @@ public class AnimatedFileDrawableStream implements FileLoadOperationStream {
                 }
                 lastOffset = offset + availableLength;
             } catch (Exception e) {
-                FileLog.e(e, false);
+                FileLog.e(e);
             }
             return (int) availableLength;
         }

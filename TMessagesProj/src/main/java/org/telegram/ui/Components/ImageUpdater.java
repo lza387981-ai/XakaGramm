@@ -16,7 +16,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.PorterDuff;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -52,7 +51,6 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.BasePermissionsActivity;
 import org.telegram.ui.LaunchActivity;
@@ -65,6 +63,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 
+import com.exteragram.messenger.utils.SystemUtils;
+
 public class ImageUpdater implements NotificationCenter.NotificationCenterDelegate, PhotoCropActivity.PhotoEditActivityDelegate {
     private final static int ID_TAKE_PHOTO = 0,
             ID_UPLOAD_FROM_GALLERY = 1,
@@ -75,7 +75,6 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
     public final static int FOR_TYPE_USER = 0;
     public final static int FOR_TYPE_CHANNEL = 1;
     public final static int FOR_TYPE_GROUP = 2;
-    public final static int FOR_TYPE_COMMUNITY = 3;
 
     public BaseFragment parentFragment;
     private ImageUpdaterDelegate delegate;
@@ -86,7 +85,6 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
     public String currentPicturePath;
     private TLRPC.PhotoSize bigPhoto;
     private TLRPC.PhotoSize smallPhoto;
-    private Bitmap smallPhotoBitmap;
     private boolean isVideo;
     private String uploadingImage;
     private String uploadingVideo;
@@ -133,7 +131,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         }
         MessageObject avatarObject = null;
         Bitmap bitmap;
-        if ((photoEntry.isVideo || photoEntry.editedInfo != null) && !photoEntry.isLivePhoto()) {
+        if (photoEntry.isVideo || photoEntry.editedInfo != null) {
             TLRPC.TL_message message = new TLRPC.TL_message();
             message.id = 0;
             message.message = "";
@@ -148,7 +146,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         } else {
             bitmap = ImageLoader.loadBitmap(path, null, 800, 800, true);
         }
-        processBitmap(false, bitmap, avatarObject);
+        processBitmap(bitmap, avatarObject);
     }
 
     public void cancel() {
@@ -176,14 +174,6 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
     public interface ImageUpdaterDelegate {
         void didUploadPhoto(TLRPC.InputFile photo, TLRPC.InputFile video, double videoStartTimestamp, String videoPath, TLRPC.PhotoSize bigSize, TLRPC.PhotoSize smallSize, boolean isVideo, TLRPC.VideoSize emojiMarkup);
 
-        default PhotoViewer.PlaceProviderObject getCloseIntoObject() {
-            return null;
-        }
-
-        default boolean supportsBulletin() {
-            return false;
-        }
-
         default String getInitialSearchString() {
             return null;
         }
@@ -192,7 +182,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
 
         }
 
-        default void didStartUpload(boolean fromAvatarConstructor, boolean isVideo) {
+        default void didStartUpload(boolean isVideo) {
 
         }
 
@@ -207,16 +197,6 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
 
     public boolean isUploadingImage() {
         return uploadingImage != null || uploadingVideo != null || convertingVideo != null;
-    }
-
-    public String getUploadingFilePath() {
-        if (uploadingImage != null) {
-            return uploadingImage;
-        }
-        if (uploadingVideo != null) {
-            return uploadingVideo;
-        }
-        return null;
     }
 
     public void clear() {
@@ -269,34 +249,34 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         } else if (type == TYPE_SUGGEST_PHOTO_FOR_USER) {
             builder.setTitle(LocaleController.formatString("SuggestPhotoFor", R.string.SuggestPhotoFor, user.first_name), true);
         } else {
-            builder.setTitle(LocaleController.getString(R.string.ChoosePhoto), true);
+            builder.setTitle(LocaleController.getString("ChoosePhoto", R.string.ChoosePhoto), true);
         }
 
         ArrayList<CharSequence> items = new ArrayList<>();
         ArrayList<Integer> icons = new ArrayList<>();
         ArrayList<Integer> ids = new ArrayList<>();
 
-        items.add(LocaleController.getString(R.string.ChooseTakePhoto));
+        items.add(LocaleController.getString("ChooseTakePhoto", R.string.ChooseTakePhoto));
         icons.add(R.drawable.msg_camera);
         ids.add(ID_TAKE_PHOTO);
 
         if (canSelectVideo) {
-            items.add(LocaleController.getString(R.string.ChooseRecordVideo));
+            items.add(LocaleController.getString("ChooseRecordVideo", R.string.ChooseRecordVideo));
             icons.add(R.drawable.msg_video);
             ids.add(ID_RECORD_VIDEO);
         }
 
-        items.add(LocaleController.getString(R.string.ChooseFromGallery));
+        items.add(LocaleController.getString("ChooseFromGallery", R.string.ChooseFromGallery));
         icons.add(R.drawable.msg_photos);
         ids.add(ID_UPLOAD_FROM_GALLERY);
 
         if (searchAvailable) {
-            items.add(LocaleController.getString(R.string.ChooseFromSearch));
+            items.add(LocaleController.getString("ChooseFromSearch", R.string.ChooseFromSearch));
             icons.add(R.drawable.msg_search);
             ids.add(ID_SEARCH_WEB);
         }
         if (hasAvatar) {
-            items.add(LocaleController.getString(R.string.DeletePhoto));
+            items.add(LocaleController.getString("DeletePhoto", R.string.DeletePhoto));
             icons.add(R.drawable.msg_delete);
             ids.add(ID_REMOVE_PHOTO);
         }
@@ -331,14 +311,6 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         parentFragment.showDialog(sheet);
         if (hasAvatar) {
             sheet.setItemColor(items.size() - 1, Theme.getColor(Theme.key_text_RedBold), Theme.getColor(Theme.key_text_RedRegular));
-            final int index = items.size() - 1;
-            if (index >= 0 && index < sheet.getItemViews().size()) {
-                final BottomSheet.BottomSheetCell cell = sheet.getItemViews().get(index);
-                if (cell != null && cell.getTextView() != null && cell.getImageView() != null) {
-                    ThemeBind.textColor(cell.getTextView(), Theme.key_text_RedBold);
-                    ThemeBind.colorFilter(cell.getImageView(), Theme.key_text_RedRegular, PorterDuff.Mode.MULTIPLY);
-                }
-            }
         }
     }
 
@@ -364,12 +336,6 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
     public void onPause() {
         if (chatAttachAlert != null) {
             chatAttachAlert.onPause();
-        }
-    }
-
-    public void updateColors() {
-        if (chatAttachAlert != null) {
-            chatAttachAlert.checkColors();
         }
     }
 
@@ -408,7 +374,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
             }
 
             @Override
-            public void actionButtonPressed(boolean canceled, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+            public void actionButtonPressed(boolean canceled, boolean notify, int scheduleDate) {
                 if (photos.isEmpty() || delegate == null || sendPressed || canceled) {
                     return;
                 }
@@ -434,7 +400,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                         info.ttl = searchImage.ttl;
                     }
                 }
-                didSelectPhotos(false, media);
+                didSelectPhotos(media);
             }
 
             @Override
@@ -482,15 +448,14 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         }
         if (chatAttachAlert == null) {
             chatAttachAlert = new ChatAttachAlert(parentFragment.getParentActivity(), parentFragment, forceDarkTheme, showingFromDialog);
-            chatAttachAlert.setAvatarPicker(canSelectVideo ? 2 : 1, searchAvailable, delegate != null && delegate.supportsBulletin() ? delegate::getCloseIntoObject : null);
+            chatAttachAlert.setAvatarPicker(canSelectVideo ? 2 : 1, searchAvailable);
             chatAttachAlert.setDelegate(new ChatAttachAlert.ChatAttachViewDelegate() {
 
                 @Override
-                public void didPressedButton(int button, boolean arg, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long effectId, boolean invertMedia, boolean forceDocument, long payStars) {
+                public void didPressedButton(int button, boolean arg, boolean notify, int scheduleDate, boolean forceDocument) {
                     if (parentFragment == null || parentFragment.getParentActivity() == null || chatAttachAlert == null) {
                         return;
                     }
-                    boolean fromAvatarConstructor = false;
                     if (button == 8 || button == 7) {
                         HashMap<Object, Object> photos = chatAttachAlert.getPhotoLayout().getSelectedPhotos();
                         ArrayList<Object> order = chatAttachAlert.getPhotoLayout().getSelectedPhotosOrder();
@@ -508,18 +473,13 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                                     info.path = photoEntry.path;
                                 }
                                 info.thumbPath = photoEntry.thumbPath;
-                                info.coverPath = photoEntry.coverPath;
                                 info.videoEditedInfo = photoEntry.editedInfo;
-                                info.isLivePhoto = photoEntry.isLivePhoto();
                                 info.isVideo = photoEntry.isVideo;
-                                info.livePhotoVideoOffset = photoEntry.livePhotoVideoOffset;
-                                info.discardLivePhoto = true;
                                 info.caption = photoEntry.caption != null ? photoEntry.caption.toString() : null;
                                 info.entities = photoEntry.entities;
                                 info.masks = photoEntry.stickers;
                                 info.ttl = photoEntry.ttl;
                                 info.emojiMarkup = photoEntry.emojiMarkup;
-                                fromAvatarConstructor = info.emojiMarkup instanceof TLRPC.TL_videoSizeEmojiMarkup;
                             } else if (object instanceof MediaController.SearchImage) {
                                 MediaController.SearchImage searchImage = (MediaController.SearchImage) object;
                                 if (searchImage.imagePath != null) {
@@ -528,7 +488,6 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                                     info.searchImage = searchImage;
                                 }
                                 info.thumbPath = searchImage.thumbPath;
-                                info.coverPath = searchImage.coverPath;
                                 info.videoEditedInfo = searchImage.editedInfo;
                                 info.caption = searchImage.caption != null ? searchImage.caption.toString() : null;
                                 info.entities = searchImage.entities;
@@ -542,7 +501,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                                 searchImage.date = (int) (System.currentTimeMillis() / 1000);
                             }
                         }
-                        didSelectPhotos(fromAvatarConstructor, media);
+                        didSelectPhotos(media);
 
                         if (button != 8) {
                             chatAttachAlert.dismiss(true);
@@ -599,12 +558,12 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         }
     }
 
-    private void didSelectPhotos(boolean fromAvatarConstructor, ArrayList<SendMessagesHelper.SendingMediaInfo> photos) {
+    private void didSelectPhotos(ArrayList<SendMessagesHelper.SendingMediaInfo> photos) {
         if (!photos.isEmpty()) {
             SendMessagesHelper.SendingMediaInfo info = photos.get(0);
             Bitmap bitmap = null;
             MessageObject avatarObject = null;
-            if ((info.isVideo || info.videoEditedInfo != null) && !info.isLivePhoto) {
+            if (info.isVideo || info.videoEditedInfo != null) {
                 TLRPC.TL_message message = new TLRPC.TL_message();
                 message.id = 0;
                 message.message = "";
@@ -653,7 +612,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                     }
                 }
             }
-            processBitmap(fromAvatarConstructor, bitmap, avatarObject);
+            processBitmap(bitmap, avatarObject);
         }
     }
 
@@ -700,7 +659,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                     takeVideoIntent.putExtra(MediaStore.EXTRA_OUTPUT, FileProvider.getUriForFile(parentFragment.getParentActivity(), ApplicationLoader.getApplicationId() + ".provider", video));
                     takeVideoIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                     takeVideoIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                } else if (Build.VERSION.SDK_INT >= 18) {
+                } else {
                     takeVideoIntent.putExtra(MediaStore.EXTRA_OUTPUT, Uri.fromFile(video));
                 }
                 takeVideoIntent.putExtra("android.intent.extras.CAMERA_FACING", 1);
@@ -730,15 +689,13 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         if (parentFragment == null) {
             return;
         }
-        final Activity activity = parentFragment.getParentActivity();
-        if (Build.VERSION.SDK_INT >= 33 && activity != null) {
-            if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
-                activity.requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE_FOR_AVATAR);
-                return;
-            }
-        } else if (Build.VERSION.SDK_INT >= 23 && activity != null) {
-            if (activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                activity.requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE_FOR_AVATAR);
+        if (Build.VERSION.SDK_INT >= 23 && parentFragment.getParentActivity() != null) {
+            if (canSelectVideo ? !SystemUtils.isImagesAndVideoPermissionGranted() : !SystemUtils.isImagesPermissionGranted()) {
+                if (canSelectVideo) {
+                    SystemUtils.requestImagesAndVideoPermission(parentFragment.getParentActivity(), BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE_FOR_AVATAR);
+                } else {
+                    SystemUtils.requestImagesPermission(parentFragment.getParentActivity(), BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE_FOR_AVATAR);
+                }
                 return;
             }
         }
@@ -747,7 +704,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         fragment.setDelegate(new PhotoAlbumPickerActivity.PhotoAlbumPickerActivityDelegate() {
             @Override
             public void didSelectPhotos(ArrayList<SendMessagesHelper.SendingMediaInfo> photos, boolean notify, int scheduleDate) {
-                ImageUpdater.this.didSelectPhotos(false, photos);
+                ImageUpdater.this.didSelectPhotos(photos);
             }
 
             @Override
@@ -783,7 +740,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
             } catch (Exception e) {
                 FileLog.e(e);
                 Bitmap bitmap = ImageLoader.loadBitmap(path, uri, 800, 800, true);
-                processBitmap(false, bitmap, null);
+                processBitmap(bitmap, null);
             }
         });
     }
@@ -801,14 +758,9 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         PhotoViewer.getInstance().setParentActivity(parentFragment);
         PhotoViewer.getInstance().openPhotoForSelect(arrayList, 0, PhotoViewer.SELECT_TYPE_AVATAR, false, new PhotoViewer.EmptyPhotoViewerProvider() {
             @Override
-            public void sendButtonPressed(int index, VideoEditedInfo videoEditedInfo, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument) {
+            public void sendButtonPressed(int index, VideoEditedInfo videoEditedInfo, boolean notify, int scheduleDate, boolean forceDocument) {
                 MediaController.PhotoEntry photoEntry = (MediaController.PhotoEntry) arrayList.get(0);
                 processEntry(photoEntry);
-            }
-
-            @Override
-            public PhotoViewer.PlaceProviderObject getPlaceForPhoto(MessageObject messageObject, TLRPC.FileLocation fileLocation, int index, boolean needPreview, boolean closing) {
-                return delegate == null ? null : delegate.getCloseIntoObject();
             }
 
             @Override
@@ -821,7 +773,6 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                 return false;
             }
         }, null);
-        PhotoViewer.getInstance().closePhotoAfterSelectWithAnimation = true;
     }
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -852,7 +803,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         }
     }
 
-    private void processBitmap(boolean fromAvatarConstructor, Bitmap bitmap, MessageObject avatarObject) {
+    private void processBitmap(Bitmap bitmap, MessageObject avatarObject) {
         if (bitmap == null) {
             return;
         }
@@ -865,7 +816,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         smallPhoto = ImageLoader.scaleAndSaveImage(bitmap, 150, 150, 80, false, 150, 150);
         if (smallPhoto != null) {
             try {
-                Bitmap b = smallPhotoBitmap = BitmapFactory.decodeFile(FileLoader.getInstance(currentAccount).getPathToAttach(smallPhoto, true).getAbsolutePath());
+                Bitmap b = BitmapFactory.decodeFile(FileLoader.getInstance(currentAccount).getPathToAttach(smallPhoto, true).getAbsolutePath());
                 String key = smallPhoto.location.volume_id + "_" + smallPhoto.location.local_id + "@50_50";
                 ImageLoader.getInstance().putImageToCache(new BitmapDrawable(b), key, true);
             } catch (Throwable ignore) {
@@ -880,7 +831,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                 if (avatarObject != null && avatarObject.videoEditedInfo != null) {
                     if (supportEmojiMarkup && !MessagesController.getInstance(currentAccount).uploadMarkupVideo) {
                         if (delegate != null) {
-                            delegate.didStartUpload(fromAvatarConstructor, true);
+                            delegate.didStartUpload(true);
                         }
                         if (delegate != null) {
                             //skip upload step
@@ -897,15 +848,15 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                     NotificationCenter.getInstance(currentAccount).addObserver(ImageUpdater.this, NotificationCenter.filePreparingStarted);
                     NotificationCenter.getInstance(currentAccount).addObserver(ImageUpdater.this, NotificationCenter.filePreparingFailed);
                     NotificationCenter.getInstance(currentAccount).addObserver(ImageUpdater.this, NotificationCenter.fileNewChunkAvailable);
-                    MediaController.getInstance().scheduleVideoConvert(avatarObject, true, true, false);
+                    MediaController.getInstance().scheduleVideoConvert(avatarObject, true);
                     uploadingImage = null;
                     if (delegate != null) {
-                        delegate.didStartUpload(fromAvatarConstructor, true);
+                        delegate.didStartUpload(true);
                     }
                     isVideo = true;
                 } else {
                     if (delegate != null) {
-                        delegate.didStartUpload(fromAvatarConstructor, false);
+                        delegate.didStartUpload(false);
                     }
                     isVideo = false;
                 }
@@ -922,13 +873,9 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
         }
     }
 
-    public Bitmap getPreviewBitmap() {
-        return smallPhotoBitmap;
-    }
-
     @Override
     public void didFinishEdit(Bitmap bitmap) {
-        processBitmap(false, bitmap, null);
+        processBitmap(bitmap, null);
     }
 
     private void cleanup() {
@@ -995,7 +942,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                 uploadingImage = null;
                 if (id == NotificationCenter.fileLoaded || id == NotificationCenter.httpFileDidLoad) {
                     Bitmap bitmap = ImageLoader.loadBitmap(finalPath, null, 800, 800, true);
-                    processBitmap(false, bitmap, null);
+                    processBitmap(bitmap, null);
                 } else {
                     imageReceiver.setImageBitmap((Drawable) null);
                     if (delegate != null) {
@@ -1008,6 +955,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
             if (messageObject != convertingVideo || parentFragment == null) {
                 return;
             }
+            parentFragment.getSendMessagesHelper().stopVideoService(messageObject.messageOwner.attachPath);
             NotificationCenter.getInstance(currentAccount).removeObserver(ImageUpdater.this, NotificationCenter.filePreparingStarted);
             NotificationCenter.getInstance(currentAccount).removeObserver(ImageUpdater.this, NotificationCenter.filePreparingFailed);
             NotificationCenter.getInstance(currentAccount).removeObserver(ImageUpdater.this, NotificationCenter.fileNewChunkAvailable);
@@ -1059,6 +1007,7 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
                 NotificationCenter.getInstance(currentAccount).removeObserver(ImageUpdater.this, NotificationCenter.filePreparingStarted);
                 NotificationCenter.getInstance(currentAccount).removeObserver(ImageUpdater.this, NotificationCenter.filePreparingFailed);
                 NotificationCenter.getInstance(currentAccount).removeObserver(ImageUpdater.this, NotificationCenter.fileNewChunkAvailable);
+                parentFragment.getSendMessagesHelper().stopVideoService(messageObject.messageOwner.attachPath);
                 uploadingVideo = videoPath = finalPath;
                 convertingVideo = null;
             }

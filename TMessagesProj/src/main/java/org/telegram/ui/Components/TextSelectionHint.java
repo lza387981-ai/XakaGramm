@@ -21,7 +21,6 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -66,7 +65,7 @@ public class TextSelectionHint extends View {
         textPaint.setColor(textColor);
         selectionPaint.setColor(textColor);
         selectionPaint.setAlpha((int) (alpha * 0.14));
-        ThemeBind.fillBackground(this, Theme.createRoundRectDrawable(AndroidUtilities.dp(6), getThemedColor(Theme.key_undo_background)), ThemeBind.of(Theme.key_undo_background), resourcesProvider);
+        setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(6), getThemedColor(Theme.key_undo_background)));
     }
 
 
@@ -79,7 +78,7 @@ public class TextSelectionHint extends View {
                 a.cancel();
             }
 
-            String text = LocaleController.getString(R.string.TextSelectionHint);
+            String text = LocaleController.getString("TextSelectionHit", R.string.TextSelectionHit);
             Pattern pattern = Pattern.compile("\\*\\*.*\\*\\*");
             Matcher matcher = pattern.matcher(text);
             String word = null;

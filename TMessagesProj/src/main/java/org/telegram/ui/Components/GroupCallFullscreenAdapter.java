@@ -1,6 +1,5 @@
 package org.telegram.ui.Components;
 
-import org.telegram.messenger.FileLog;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -24,6 +23,8 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.exteragram.messenger.ExteraConfig;
+
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
@@ -32,7 +33,6 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.voip.GroupCallMiniTextureView;
 import org.telegram.ui.Components.voip.GroupCallRenderersContainer;
 import org.telegram.ui.Components.voip.GroupCallStatusIcon;
@@ -46,7 +46,7 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
     private final int currentAccount;
 
     private final ArrayList<ChatObject.VideoParticipant> videoParticipants = new ArrayList<>();
-    private final ArrayList<TLRPC.GroupCallParticipant> participants = new ArrayList<>();
+    private final ArrayList<TLRPC.TL_groupCallParticipant> participants = new ArrayList<>();
 
     private ArrayList<GroupCallMiniTextureView> attachedRenderers;
     private GroupCallRenderersContainer renderersContainer;
@@ -85,7 +85,7 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
         ChatObject.VideoParticipant oldVideoParticipant = view.videoParticipant;
 
         ChatObject.VideoParticipant videoParticipant;
-        TLRPC.GroupCallParticipant participant;
+        TLRPC.TL_groupCallParticipant participant;
         if (position < videoParticipants.size()) {
             videoParticipant = videoParticipants.get(position);
             participant = videoParticipants.get(position).participant;
@@ -144,7 +144,7 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
         }
     }
 
-    public class GroupCallUserCell extends FrameLayout implements Theme.Colorable, GroupCallStatusIcon.Callback {
+    public class GroupCallUserCell extends FrameLayout implements GroupCallStatusIcon.Callback {
 
         AvatarDrawable avatarDrawable = new AvatarDrawable();
 
@@ -156,7 +156,7 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
         long peerId;
 
         ChatObject.VideoParticipant videoParticipant;
-        TLRPC.GroupCallParticipant participant;
+        TLRPC.TL_groupCallParticipant participant;
 
         Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         Paint selectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -186,7 +186,7 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
             super(context);
             avatarDrawable.setTextSize((int) (AndroidUtilities.dp(18) / 1.15f));
             avatarImageView = new BackupImageView(context);
-            avatarImageView.setRoundRadius(AndroidUtilities.dp(20));
+            avatarImageView.setRoundRadius(ExteraConfig.getAvatarCorners(40));
             addView(avatarImageView, LayoutHelper.createFrame(40, 40, Gravity.CENTER_HORIZONTAL, 0, 9, 0, 9));
             setWillNotDraw(false);
 
@@ -220,7 +220,7 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
             super.onMeasure(MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(80), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(80), MeasureSpec.EXACTLY));
         }
 
-        public void setParticipant(ChatObject.VideoParticipant videoParticipant, TLRPC.GroupCallParticipant participant) {
+        public void setParticipant(ChatObject.VideoParticipant videoParticipant, TLRPC.TL_groupCallParticipant participant) {
             this.videoParticipant = videoParticipant;
             this.participant = participant;
             long lastPeerId = peerId;
@@ -228,7 +228,7 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
             if (peerId > 0) {
                 currentUser = AccountInstance.getInstance(currentAccount).getMessagesController().getUser(peerId);
                 currentChat = null;
-                avatarDrawable.setInfo(currentAccount, currentUser);
+                avatarDrawable.setInfo(currentUser);
 
                 name = UserObject.getFirstName(currentUser);
                 avatarImageView.getImageReceiver().setCurrentAccount(currentAccount);
@@ -239,7 +239,7 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
             } else {
                 currentChat = AccountInstance.getInstance(currentAccount).getMessagesController().getChat(-peerId);
                 currentUser = null;
-                avatarDrawable.setInfo(currentAccount, currentChat);
+                avatarDrawable.setInfo(currentChat);
 
                 if (currentChat != null) {
                     name = currentChat.title;
@@ -375,7 +375,7 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
             return avatarImageView;
         }
 
-        public TLRPC.GroupCallParticipant getParticipant() {
+        public TLRPC.TL_groupCallParticipant getParticipant() {
             return participant;
         }
 
@@ -571,25 +571,14 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
         public boolean isRemoving(RecyclerListView listView) {
             return listView.getChildAdapterPosition(this) == RecyclerView.NO_POSITION;
         }
-    
-        @Override
-        public void updateColors() {
-            try {
-                backgroundPaint.setColor(Theme.getColor(Theme.key_voipgroup_listViewBackground));
-                invalidate();
-        
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-        }
-}
+    }
 
     public void update(boolean animated, RecyclerListView listView) {
         if (groupCall == null) {
             return;
         }
         if (animated) {
-            ArrayList<TLRPC.GroupCallParticipant> oldParticipants = new ArrayList<>(participants);
+            ArrayList<TLRPC.TL_groupCallParticipant> oldParticipants = new ArrayList<>(participants);
             ArrayList<ChatObject.VideoParticipant> oldVideoParticipants = new ArrayList<>(videoParticipants);
 
             participants.clear();
@@ -624,8 +613,8 @@ public class GroupCallFullscreenAdapter extends RecyclerListView.SelectionAdapte
                         return MessageObject.getPeerId(oldParticipants.get(oldItemPosition2).peer) == MessageObject.getPeerId(participants.get(newItemPosition2).peer);
                     }
 
-                    TLRPC.GroupCallParticipant oldParticipant;
-                    TLRPC.GroupCallParticipant newParticipant;
+                    TLRPC.TL_groupCallParticipant oldParticipant;
+                    TLRPC.TL_groupCallParticipant newParticipant;
                     if (oldItemPosition < oldVideoParticipants.size()) {
                         oldParticipant = oldVideoParticipants.get(oldItemPosition).participant;
                     } else {

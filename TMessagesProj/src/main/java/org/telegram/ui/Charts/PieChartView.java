@@ -20,6 +20,7 @@ import org.telegram.ui.Charts.view_data.LineViewData;
 import org.telegram.ui.Charts.view_data.PieLegendView;
 import org.telegram.ui.Charts.view_data.TransitionParams;
 
+import com.exteragram.messenger.ExteraConfig;
 
 public class PieChartView extends StackLinearChartView<PieChartViewData> {
 
@@ -243,7 +244,7 @@ public class PieChartView extends StackLinearChartView<PieChartViewData> {
                     LineViewData line = lines.get(k);
                     if (!line.enabled && line.alpha == 0) continue;
 
-                    final long[] y = line.line.y;
+                    int[] y = line.line.y;
 
                     float yPercentage;
                     if (drawingLinesCount == 1) {
@@ -312,14 +313,13 @@ public class PieChartView extends StackLinearChartView<PieChartViewData> {
 
 
     @Override
-    public boolean setData(StackLinearChartData chartData) {
-        boolean u = super.setData(chartData);
+    public void setData(StackLinearChartData chartData) {
+        super.setData(chartData);
         if (chartData != null) {
             values = new float[chartData.lines.size()];
             darawingValuesPercentage = new float[chartData.lines.size()];
             onPickerDataChanged(false, true, false);
         }
-        return u;
     }
 
     @Override
@@ -385,7 +385,14 @@ public class PieChartView extends StackLinearChartView<PieChartViewData> {
 
             pieLegendView.setTranslationX(xl);
             pieLegendView.setTranslationY(yl);
-            AndroidUtilities.vibrateCursor(this);
+
+            boolean v = false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                v = performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            }
+            if (!v) {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            }
         }
         moveLegend();
     }

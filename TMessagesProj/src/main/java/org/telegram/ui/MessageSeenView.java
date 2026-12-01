@@ -1,12 +1,19 @@
 package org.telegram.ui;
 
-import org.telegram.messenger.FileLog;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.DynamicDrawableSpan;
+import android.text.style.ImageSpan;
+import android.util.Log;
 import android.util.Pair;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -18,6 +25,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -32,13 +40,11 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.Vector;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.AvatarsDrawable;
@@ -49,16 +55,17 @@ import org.telegram.ui.Components.HideViewAfterAnimation;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.MessageSeenCheckDrawable;
 import org.telegram.ui.Components.RecyclerListView;
-import org.telegram.ui.Components.StatusBadgeComponent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 
-public class MessageSeenView extends FrameLayout implements Theme.Colorable {
+import com.exteragram.messenger.ExteraConfig;
+
+public class MessageSeenView extends FrameLayout {
 
     ArrayList<Long> peerIds = new ArrayList<>();
     ArrayList<Integer> dates = new ArrayList<>();
-    public ArrayList<TLObject> users = new ArrayList<>();
+    public ArrayList<TLRPC.User> users = new ArrayList<>();
     AvatarsImageView avatarsImageView;
     SimpleTextView titleView;
     ImageView iconView;
@@ -89,7 +96,7 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
         avatarsImageView.setAvatarsTextSize(AndroidUtilities.dp(22));
         addView(avatarsImageView, LayoutHelper.createFrame(24 + 12 + 12 + 8, LayoutHelper.MATCH_PARENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
 
-        ThemeBind.textColor(titleView, Theme.key_actionBarDefaultSubmenuItem);
+        titleView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem));
 
         TLRPC.TL_messages_getMessageReadParticipants req = new TLRPC.TL_messages_getMessageReadParticipants();
         req.msg_id = messageObject.getId();
@@ -98,7 +105,7 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
         iconView = new ImageView(context);
         addView(iconView, LayoutHelper.createFrame(24, 24, Gravity.LEFT | Gravity.CENTER_VERTICAL, 11, 0, 0, 0));
         Drawable drawable = ContextCompat.getDrawable(context, isVoice ? R.drawable.msg_played : R.drawable.msg_seen).mutate();
-        ThemeBind.drawableColorFilter(this, drawable, Theme.key_actionBarDefaultSubmenuItemIcon, PorterDuff.Mode.MULTIPLY);
+        drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon), PorterDuff.Mode.MULTIPLY));
         iconView.setImageDrawable(drawable);
 
         avatarsImageView.setAlpha(0);
@@ -109,11 +116,10 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
         }
         long finalFromId = fromId;
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (error == null && response instanceof Vector) {
-                Vector vector = (Vector) response;
+            if (error == null) {
+                TLRPC.Vector vector = (TLRPC.Vector) response;
                 ArrayList<Long> unknownUsers = new ArrayList<>();
-                ArrayList<Long> unknownChats = new ArrayList<>();
-                HashMap<Long, TLObject> usersLocal = new HashMap<>();
+                HashMap<Long, TLRPC.User> usersLocal = new HashMap<>();
                 ArrayList<Pair<Long, Integer>> allPeers = new ArrayList<>();
                 for (int i = 0, n = vector.objects.size(); i < n; i++) {
                     Object object = vector.objects.get(i);
@@ -135,22 +141,12 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
                         if (finalFromId == peerId) {
                             continue;
                         }
-                        if (peerId > 0) {
-                            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peerId);
-                            allPeers.add(new Pair<>(peerId, 0));
-                            if (true || user == null) {
-                                unknownUsers.add(peerId);
-                            } else {
-                                usersLocal.put(peerId, user);
-                            }
+                        TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peerId);
+                        allPeers.add(new Pair<>(peerId, 0));
+                        if (true || user == null) {
+                            unknownUsers.add(peerId);
                         } else {
-                            TLRPC.Chat chat1 = MessagesController.getInstance(currentAccount).getChat(-peerId);
-                            allPeers.add(new Pair<>(peerId, 0));
-                            if (true || chat1 == null) {
-                                unknownChats.add(peerId);
-                            } else {
-                                usersLocal.put(peerId, chat1);
-                            }
+                            usersLocal.put(peerId, user);
                         }
                     }
                 }
@@ -213,7 +209,7 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
                 updateView();
             }
         }));
-        setBackground(Theme.createRadSelectorDrawable(themedSelectorColor = Theme.getColor(Theme.key_dialogButtonSelector), 6, 0));
+        setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector), 6, 0));
         setEnabled(false);
     }
 
@@ -272,10 +268,10 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
 
         avatarsImageView.commitTransition(false);
         if (peerIds.size() == 1 && users.get(0) != null) {
-            titleView.setText(ContactsController.formatName(users.get(0)));
+            titleView.setText(ContactsController.formatName(users.get(0).first_name, users.get(0).last_name));
         } else {
             if (peerIds.size() == 0) {
-                titleView.setText(LocaleController.getString(R.string.NobodyViewed));
+                titleView.setText(LocaleController.getString("NobodyViewed", R.string.NobodyViewed));
             } else {
                 titleView.setText(LocaleController.formatPluralString(isVoice ? "MessagePlayed" : "MessageSeen", peerIds.size()));
             }
@@ -347,30 +343,7 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
         return listView;
     }
 
-    public static class UserCell extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, Theme.Colorable {
-
-        @Override
-        public void updateColors() {
-            try {
-                if (statusBadgeComponent != null && statusBadgeComponent.getDrawable() instanceof AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable) {
-                    final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable drawable = (AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable) statusBadgeComponent.getDrawable();
-                    final int color = Theme.getColor(Theme.key_chats_verifiedBackground);
-                    if (drawable.getColor() != null && drawable.getColor() != color) {
-                        drawable.setColor(color);
-                        if (nameView != null) {
-                            nameView.invalidate();
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-        }
-
-        @Override
-        public void addColorKeys(java.util.HashSet<Integer> colors) {
-            colors.add(Theme.key_chats_verifiedBackground);
-        }
+    private static class UserCell extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
         private int currentAccount = UserConfig.selectedAccount;
 
@@ -378,26 +351,25 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
         SimpleTextView nameView;
         TextView readView;
         AvatarDrawable avatarDrawable = new AvatarDrawable();
-        StatusBadgeComponent statusBadgeComponent;
+        AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable rightDrawable;
 
-        TLObject object;
+        TLRPC.User user;
 
         private static MessageSeenCheckDrawable seenDrawable = new MessageSeenCheckDrawable(R.drawable.msg_mini_checks, Theme.key_windowBackgroundWhiteGrayText);
-        private static MessageSeenCheckDrawable votedDrawable = new MessageSeenCheckDrawable(R.drawable.mini_checklist_done_outline, Theme.key_windowBackgroundWhiteGrayText);
 
         public UserCell(Context context) {
             super(context);
             avatarImageView = new BackupImageView(context);
-            avatarImageView.setRoundRadius(AndroidUtilities.dp(18));
+            avatarImageView.setRoundRadius(ExteraConfig.getAvatarCorners(34));
 
             nameView = new SimpleTextView(context);
             nameView.setTextSize(16);
             nameView.setEllipsizeByGradient(!LocaleController.isRTL);
             nameView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            ThemeBind.textColor(nameView, Theme.key_actionBarDefaultSubmenuItem);
+            nameView.setTextColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem));
             nameView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
 
-            statusBadgeComponent = new StatusBadgeComponent(this);
+            rightDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(this, AndroidUtilities.dp(18));
             nameView.setDrawablePadding(AndroidUtilities.dp(3));
 
             readView = new TextView(context);
@@ -405,45 +377,41 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
             readView.setLines(1);
             readView.setEllipsize(TextUtils.TruncateAt.END);
             readView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            ThemeBind.textColor(readView, Theme.key_windowBackgroundWhiteGrayText);
+            readView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             readView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
 
             if (LocaleController.isRTL) {
                 addView(avatarImageView, LayoutHelper.createFrame(34, 34, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
-                addView(nameView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.TOP, 8, 5.33f, 55, 0));
-                addView(readView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.TOP, 13, 19, 55, 0));
+                addView(nameView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.TOP, 8, 6.33f, 55, 0));
+                addView(readView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.TOP, 13, 20, 55, 0));
             } else {
                 addView(avatarImageView, LayoutHelper.createFrame(34, 34, Gravity.LEFT | Gravity.CENTER_VERTICAL, 10f, 0, 0, 0));
-                addView(nameView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 55, 5.33f, 8, 0));
-                addView(readView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 55, 19, 13, 0));
+                addView(nameView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 55, 6.33f, 8, 0));
+                addView(readView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 55, 20, 13, 0));
             }
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(48), View.MeasureSpec.EXACTLY));
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(50), View.MeasureSpec.EXACTLY));
         }
 
-        public void setUser(TLObject object, int date) {
-            setUser(object, date, false);
-        }
-
-        public void setUser(TLObject object, int date, boolean isVote) {
-            this.object = object;
+        public void setUser(TLRPC.User user, int date) {
+            this.user = user;
             updateStatus(false);
 
-            if (object != null) {
-                avatarDrawable.setInfo(currentAccount, object);
-                ImageLocation imageLocation = ImageLocation.getForUserOrChat(currentAccount, object, ImageLocation.TYPE_SMALL);
-                avatarImageView.setImage(imageLocation, "50_50", avatarDrawable, object);
-                nameView.setText(ContactsController.formatName(object));
+            if (user != null) {
+                avatarDrawable.setInfo(user);
+                ImageLocation imageLocation = ImageLocation.getForUser(user, ImageLocation.TYPE_SMALL);
+                avatarImageView.setImage(imageLocation, "50_50", avatarDrawable, user);
+                nameView.setText(ContactsController.formatName(user.first_name, user.last_name));
             }
 
             if (date <= 0) {
                 readView.setVisibility(GONE);
                 nameView.setTranslationY(AndroidUtilities.dp(9));
             } else {
-                readView.setText(TextUtils.concat((isVote ? votedDrawable : seenDrawable).getSpanned(getContext(), null), LocaleController.formatSeenDate(date)));
+                readView.setText(TextUtils.concat(seenDrawable.getSpanned(getContext()), LocaleController.formatSeenDate(date)));
                 readView.setVisibility(VISIBLE);
                 nameView.setTranslationY(0);
             }
@@ -463,46 +431,40 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
         public void didReceivedNotification(int id, int account, Object... args) {
             if (id == NotificationCenter.userEmojiStatusUpdated) {
                 TLRPC.User user = (TLRPC.User) args[0];
-                TLRPC.User currentUser = object instanceof TLRPC.User ? (TLRPC.User) object : null;
-                if (currentUser != null && user != null && currentUser.id == user.id) {
-                    this.object = user;
+                if (this.user != null && user != null && this.user.id == user.id) {
+                    this.user = user;
                     updateStatus(true);
                 }
             }
         }
 
         private void updateStatus(boolean animated) {
-            nameView.setRightDrawable(statusBadgeComponent.updateDrawable(object, Theme.getColor(Theme.key_chats_verifiedBackground), animated));
+            Long documentId = UserObject.getEmojiStatusDocumentId(user);
+            if (documentId == null) {
+                nameView.setRightDrawable(null);
+                rightDrawable.set((Drawable) null, animated);
+            } else {
+                nameView.setRightDrawable(rightDrawable);
+                rightDrawable.set(documentId, animated);
+            }
         }
 
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
-            statusBadgeComponent.onAttachedToWindow();
-            NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.userEmojiStatusUpdated);
+            if (rightDrawable != null) {
+                rightDrawable.attach();
+            }
+            NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.userEmojiStatusUpdated);
         }
 
         @Override
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
-            statusBadgeComponent.onDetachedFromWindow();
-            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.userEmojiStatusUpdated);
-        }
-    }
-
-    private int themedSelectorColor;
-
-    @Override
-    public void updateColors() {
-        try {
-            final int selectorColor = Theme.getColor(Theme.key_dialogButtonSelector);
-            if (getBackground() != null && selectorColor != themedSelectorColor) {
-                themedSelectorColor = selectorColor;
-                Theme.setSelectorDrawableColor(getBackground(), selectorColor, true);
+            if (rightDrawable != null) {
+                rightDrawable.detach();
             }
-            invalidate();
-        } catch (Exception e) {
-            FileLog.e(e);
+            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.userEmojiStatusUpdated);
         }
     }
 }

@@ -1,7 +1,5 @@
 package org.telegram.ui.Components;
 
-import static org.telegram.messenger.LocaleController.formatSpannable;
-
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -40,6 +38,8 @@ import android.widget.TextView;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Keep;
 
+import com.exteragram.messenger.ExteraConfig;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
@@ -48,10 +48,8 @@ import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
-import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
-import org.telegram.messenger.SavedMessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
@@ -59,32 +57,20 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
-import org.telegram.ui.Components.Forum.ForumUtilities;
-import org.telegram.ui.Components.Premium.boosts.BoostRepository;
 import org.telegram.ui.PaymentFormActivity;
 
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.HashMap;
 
 @SuppressWarnings("FieldCanBeLocal")
-@Deprecated // use Bulletin instead
-public class UndoView extends FrameLayout implements Theme.Colorable {
+public class UndoView extends FrameLayout {
 
-    private int infoTextViewEmojiCacheType = AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
-    private LinkSpanDrawable.LinksTextView infoTextView;
+    private TextView infoTextView;
     private TextView subinfoTextView;
     private TextView undoTextView;
     private ImageView undoImageView;
     private RLottieImageView leftImageView;
     private BackupImageView avatarImageView;
     private LinearLayout undoButton;
-
-    public View getUndoButton() {
-        return undoButton;
-    }
     private int undoViewHeight;
 
     private BaseFragment parentFragment;
@@ -162,7 +148,6 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
     public final static int ACTION_VOIP_USER_JOINED = 44;
     public final static int ACTION_VOIP_VIDEO_RECORDING_STARTED = 100;
     public final static int ACTION_VOIP_VIDEO_RECORDING_FINISHED = 101;
-    public final static int ACTION_VOIP_KICKED = 102;
 
     public final static int ACTION_IMPORT_NOT_MUTUAL = 45;
     public final static int ACTION_IMPORT_GROUP_NOT_ADMIN = 46;
@@ -199,14 +184,6 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
 
     public final static int ACTION_PROXY_ADDED = 87;
     public final static int ACTION_SHARED_FOLDER_DELETED = 88;
-
-    public final static int ACTION_BOOSTING_SELECTOR_WARNING_CHANNEL = 90;
-    public final static int ACTION_BOOSTING_SELECTOR_WARNING_USERS = 91;
-    public final static int ACTION_BOOSTING_SELECTOR_WARNING_COUNTRY = 92;
-    public final static int ACTION_BOOSTING_AWAIT = 93;
-    public final static int ACTION_BOOSTING_ONLY_RECIPIENT_CODE = 94;
-
-    public final static int ACTION_LEAVE = 95;
 
     private CharSequence infoText;
     private int hideAnimationType = 1;
@@ -256,22 +233,17 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
         parentFragment = parent;
         fromTop = top;
 
-        infoTextView = new LinkSpanDrawable.LinksTextView(context, resourcesProvider) {
-            @Override
-            protected int emojiCacheType() {
-                return infoTextViewEmojiCacheType;
-            }
-        };
+        infoTextView = new TextView(context);
         infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        ThemeBind.textColor(infoTextView, Theme.key_undo_infoColor, resourcesProvider);
-        ThemeBind.linkTextColor(infoTextView, Theme.key_undo_cancelColor, resourcesProvider);
+        infoTextView.setTextColor(getThemedColor(Theme.key_undo_infoColor));
+        infoTextView.setLinkTextColor(getThemedColor(Theme.key_undo_cancelColor));
         infoTextView.setMovementMethod(new LinkMovementMethodMy());
         addView(infoTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 45, 13, 0, 0));
 
         subinfoTextView = new TextView(context);
         subinfoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-        ThemeBind.textColor(subinfoTextView, Theme.key_undo_infoColor, resourcesProvider);
-        ThemeBind.linkTextColor(subinfoTextView, Theme.key_undo_cancelColor, resourcesProvider);
+        subinfoTextView.setTextColor(getThemedColor(Theme.key_undo_infoColor));
+        subinfoTextView.setLinkTextColor(getThemedColor(Theme.key_undo_cancelColor));
         subinfoTextView.setHighlightColor(0);
         subinfoTextView.setSingleLine(true);
         subinfoTextView.setEllipsize(TextUtils.TruncateAt.END);
@@ -280,11 +252,25 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
 
         leftImageView = new RLottieImageView(context);
         leftImageView.setScaleType(ImageView.ScaleType.CENTER);
-        applyDefaultLayerColors();
+        leftImageView.setLayerColor("info1.**", getThemedColor(Theme.key_undo_background) | 0xff000000);
+        leftImageView.setLayerColor("info2.**", getThemedColor(Theme.key_undo_background) | 0xff000000);
+        leftImageView.setLayerColor("luc12.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc11.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc10.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc9.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc8.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc7.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc6.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc5.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc4.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc3.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc2.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("luc1.**", getThemedColor(Theme.key_undo_infoColor));
+        leftImageView.setLayerColor("Oval.**", getThemedColor(Theme.key_undo_infoColor));
         addView(leftImageView, LayoutHelper.createFrame(54, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 3, 0, 0, 0));
 
         avatarImageView = new BackupImageView(context);
-        avatarImageView.setRoundRadius(AndroidUtilities.dp(15));
+        avatarImageView.setRoundRadius(ExteraConfig.getAvatarCorners(30));
         addView(avatarImageView, LayoutHelper.createFrame(30, 30, Gravity.CENTER_VERTICAL | Gravity.LEFT, 15, 0, 0, 0));
 
         undoButton = new LinearLayout(context);
@@ -300,14 +286,14 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
 
         undoImageView = new ImageView(context);
         undoImageView.setImageResource(R.drawable.chats_undo);
-        ThemeBind.colorFilter(undoImageView, Theme.key_undo_cancelColor, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        undoImageView.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_undo_cancelColor), PorterDuff.Mode.MULTIPLY));
         undoButton.addView(undoImageView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 4, 4, 0, 4));
 
         undoTextView = new TextView(context);
         undoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        undoTextView.setTypeface(AndroidUtilities.bold());
-        ThemeBind.textColor(undoTextView, Theme.key_undo_cancelColor, resourcesProvider);
-        undoTextView.setText(LocaleController.getString(R.string.UndoNoCaps));
+        undoTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
+        undoTextView.setTextColor(getThemedColor(Theme.key_undo_cancelColor));
+        undoTextView.setText(LocaleController.getString("Undo", R.string.Undo));
         undoButton.addView(undoTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 6, 4, 8, 4));
 
         rect = new RectF(AndroidUtilities.dp(15), AndroidUtilities.dp(15), AndroidUtilities.dp(15 + 18), AndroidUtilities.dp(15 + 18));
@@ -320,7 +306,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
 
         textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         textPaint.setTextSize(AndroidUtilities.dp(12));
-        textPaint.setTypeface(AndroidUtilities.bold());
+        textPaint.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         textPaint.setColor(getThemedColor(Theme.key_undo_infoColor));
 
         setWillNotDraw(false);
@@ -331,94 +317,12 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
         setVisibility(INVISIBLE);
     }
 
-    private boolean customColors;
-
-    private void applyDefaultLayerColors() {
-        setLayerColorKey("info1", Theme.key_undo_background, true);
-        setLayerColorKey("info2", Theme.key_undo_background, true);
-        setLayerColorKey("luc12", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc11", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc10", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc9", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc8", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc7", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc6", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc5", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc4", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc3", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc2", Theme.key_undo_infoColor, false);
-        setLayerColorKey("luc1", Theme.key_undo_infoColor, false);
-        setLayerColorKey("Oval", Theme.key_undo_infoColor, false);
-    }
-
-    // parallel lists (indexed loops: no iterator allocation in the per-frame updateColors)
-    private final ArrayList<String> layerColorNames = new ArrayList<>();
-    private final ArrayList<Integer> layerColorKeys = new ArrayList<>();
-    private final ArrayList<Boolean> layerColorOpaque = new ArrayList<>();
-
-    private void removeLayerColorKey(String layer) {
-        final int index = layerColorNames.indexOf(layer);
-        if (index >= 0) {
-            layerColorNames.remove(index);
-            layerColorKeys.remove(index);
-            layerColorOpaque.remove(index);
-        }
-    }
-
-    private void setLayerColorKey(String layer, int key, boolean opaque) {
-        final int index = layerColorNames.indexOf(layer);
-        if (index >= 0) {
-            layerColorKeys.set(index, key);
-            layerColorOpaque.set(index, opaque);
-        } else {
-            layerColorNames.add(layer);
-            layerColorKeys.add(key);
-            layerColorOpaque.add(opaque);
-        }
-        leftImageView.setLayerColor(layer, opaque ? getThemedColor(key) | 0xff000000 : getThemedColor(key));
-    }
-
-    @Override
-    public void updateColors() {
-        try {
-            if (customColors) {
-                return;
-            }
-            for (int i = 0; i < layerColorNames.size(); ++i) {
-                final int color = getThemedColor(layerColorKeys.get(i));
-                leftImageView.setLayerColor(layerColorNames.get(i), layerColorOpaque.get(i) ? color | 0xff000000 : color);
-            }
-            progressPaint.setColor(getThemedColor(Theme.key_undo_infoColor));
-            textPaint.setColor(getThemedColor(Theme.key_undo_infoColor));
-            Theme.setDrawableColor(backgroundDrawable, getThemedColor(Theme.key_undo_background));
-            invalidate();
-            if (undoButton != null) {
-                Theme.setSelectorDrawableColor(undoButton.getBackground(), getThemedColor(Theme.key_undo_cancelColor) & 0x22ffffff, true);
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-    }
-
-    @Override
-    public void addColorKeys(HashSet<Integer> colors) {
-        colors.add(Theme.key_undo_background);
-    }
-
     public void setColors(int background, int text) {
-        customColors = true;
         Theme.setDrawableColor(backgroundDrawable, background);
-        // caller-owned text color: drop the undo_infoColor text bindings (link color stays bound)
-        ThemeBind.clear(infoTextView);
-        ThemeBind.linkTextColor(infoTextView, Theme.key_undo_cancelColor, resourcesProvider);
-        ThemeBind.clear(subinfoTextView);
-        ThemeBind.linkTextColor(subinfoTextView, Theme.key_undo_cancelColor, resourcesProvider);
         infoTextView.setTextColor(text);
         subinfoTextView.setTextColor(text);
-        removeLayerColorKey("info1");
-        removeLayerColorKey("info2");
-        leftImageView.setLayerColor("info1", background | 0xff000000);
-        leftImageView.setLayerColor("info2", background | 0xff000000);
+        leftImageView.setLayerColor("info1.**", background | 0xff000000);
+        leftImageView.setLayerColor("info2.**", background | 0xff000000);
     }
 
     private boolean isTooltipAction() {
@@ -426,7 +330,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 currentAction == ACTION_ARCHIVE_PINNED || currentAction == ACTION_CONTACT_ADDED || currentAction == ACTION_PROXY_ADDED || currentAction == ACTION_OWNER_TRANSFERED_CHANNEL ||
                 currentAction == ACTION_OWNER_TRANSFERED_GROUP || currentAction == ACTION_QUIZ_CORRECT || currentAction == ACTION_QUIZ_INCORRECT || currentAction == ACTION_CACHE_WAS_CLEARED ||
                 currentAction == ACTION_ADDED_TO_FOLDER || currentAction == ACTION_REMOVED_FROM_FOLDER || currentAction == ACTION_PROFILE_PHOTO_CHANGED ||
-                currentAction == ACTION_CHAT_UNARCHIVED || currentAction == ACTION_VOIP_MUTED || currentAction == ACTION_VOIP_UNMUTED || currentAction == ACTION_VOIP_REMOVED || currentAction == ACTION_VOIP_KICKED ||
+                currentAction == ACTION_CHAT_UNARCHIVED || currentAction == ACTION_VOIP_MUTED || currentAction == ACTION_VOIP_UNMUTED || currentAction == ACTION_VOIP_REMOVED ||
                 currentAction == ACTION_VOIP_LINK_COPIED || currentAction == ACTION_VOIP_INVITED || currentAction == ACTION_VOIP_MUTED_FOR_YOU || currentAction == ACTION_VOIP_UNMUTED_FOR_YOU ||
                 currentAction == ACTION_REPORT_SENT || currentAction == ACTION_VOIP_USER_CHANGED || currentAction == ACTION_VOIP_CAN_NOW_SPEAK || currentAction == ACTION_VOIP_RECORDING_STARTED ||
                 currentAction == ACTION_VOIP_RECORDING_FINISHED || currentAction == ACTION_VOIP_SOUND_MUTED || currentAction == ACTION_VOIP_SOUND_UNMUTED || currentAction == ACTION_PAYMENT_SUCCESS ||
@@ -476,7 +380,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             }
             currentCancelRunnable = null;
         }
-        if (currentAction == ACTION_CLEAR || currentAction == ACTION_DELETE || currentAction == ACTION_LEAVE || currentAction == ACTION_CLEAR_FEW || currentAction == ACTION_DELETE_FEW) {
+        if (currentAction == ACTION_CLEAR || currentAction == ACTION_DELETE || currentAction == ACTION_CLEAR_FEW || currentAction == ACTION_DELETE_FEW) {
             for (int a = 0; a < currentDialogIds.size(); a++) {
                 long did = currentDialogIds.get(a);
                 MessagesController.getInstance(currentAccount).removeDialogAction(did, currentAction == ACTION_CLEAR || currentAction == ACTION_CLEAR_FEW, apply);
@@ -559,7 +463,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
         currentInfoObject = infoObject;
         currentInfoObject2 = infoObject2;
         lastUpdateTime = SystemClock.elapsedRealtime();
-        undoTextView.setText(LocaleController.getString(R.string.UndoNoCaps));
+        undoTextView.setText(LocaleController.getString("Undo", R.string.Undo));
         undoImageView.setVisibility(VISIBLE);
         leftImageView.setPadding(0, 0, 0, 0);
         leftImageView.setScaleX(1);
@@ -610,14 +514,14 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
 
             if (action == ACTION_RINGTONE_ADDED) {
                 subinfoTextView.setSingleLine(false);
-                infoText = LocaleController.getString(R.string.SoundAdded);
-                subInfoText = AndroidUtilities.replaceSingleTag(LocaleController.getString(R.string.SoundAddedSubtitle), actionRunnable);
+                infoText = LocaleController.getString("SoundAdded", R.string.SoundAdded);
+                subInfoText = AndroidUtilities.replaceSingleTag(LocaleController.getString("SoundAddedSubtitle", R.string.SoundAddedSubtitle), actionRunnable);
                 currentActionRunnable = null;
                 icon = R.raw.sound_download;
                 timeLeft = 4000;
             } else if (action == ACTION_REPORT_SENT) {
                 subinfoTextView.setSingleLine(false);
-                infoText = LocaleController.getString(R.string.ReportChatSent);
+                infoText = LocaleController.getString("ReportChatSent", R.string.ReportChatSent);
                 subInfoText = LocaleController.formatString("ReportSentInfo", R.string.ReportSentInfo);
                 icon = R.raw.ic_admin;
                 timeLeft = 4000;
@@ -633,7 +537,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 icon = 0;
                 AvatarDrawable avatarDrawable = new AvatarDrawable();
                 avatarDrawable.setTextSize(AndroidUtilities.dp(12));
-                avatarDrawable.setInfo(currentAccount, user);
+                avatarDrawable.setInfo(user);
                 avatarImageView.setForUserOrChat(user, avatarDrawable);
                 avatarImageView.setVisibility(VISIBLE);
                 timeLeft = 3000;
@@ -642,25 +546,23 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 if (infoObject instanceof TLRPC.User) {
                     TLRPC.User user = (TLRPC.User) infoObject;
                     if (ChatObject.isChannelOrGiga(currentChat)) {
-                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.VoipChannelUserJoined, UserObject.getFirstName(user)));
+                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString("VoipChannelUserJoined", R.string.VoipChannelUserJoined, UserObject.getFirstName(user)));
                     } else {
-                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.VoipChatUserJoined, UserObject.getFirstName(user)));
-                    }
-                } else if (infoObject instanceof TLRPC.Chat) {
-                    TLRPC.Chat chat = (TLRPC.Chat) infoObject;
-                    if (ChatObject.isChannelOrGiga(currentChat)) {
-                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.VoipChannelChatJoined, chat.title));
-                    } else {
-                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.VoipChatChatJoined, chat.title));
+                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString("VoipChatUserJoined", R.string.VoipChatUserJoined, UserObject.getFirstName(user)));
                     }
                 } else {
-                    infoText = "";
+                    TLRPC.Chat chat = (TLRPC.Chat) infoObject;
+                    if (ChatObject.isChannelOrGiga(currentChat)) {
+                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString("VoipChannelChatJoined", R.string.VoipChannelChatJoined, chat.title));
+                    } else {
+                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString("VoipChatChatJoined", R.string.VoipChatChatJoined, chat.title));
+                    }
                 }
                 subInfoText = null;
                 icon = 0;
                 AvatarDrawable avatarDrawable = new AvatarDrawable();
                 avatarDrawable.setTextSize(AndroidUtilities.dp(12));
-                avatarDrawable.setInfo(currentAccount, (TLObject) infoObject);
+                avatarDrawable.setInfo((TLObject) infoObject);
                 avatarImageView.setForUserOrChat((TLObject) infoObject, avatarDrawable);
                 avatarImageView.setVisibility(VISIBLE);
                 timeLeft = 3000;
@@ -670,12 +572,12 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 String name;
                 if (infoObject instanceof TLRPC.User) {
                     TLRPC.User user = (TLRPC.User) infoObject;
-                    avatarDrawable.setInfo(currentAccount, user);
+                    avatarDrawable.setInfo(user);
                     avatarImageView.setForUserOrChat(user, avatarDrawable);
                     name = ContactsController.formatName(user.first_name, user.last_name);
                 } else {
                     TLRPC.Chat chat = (TLRPC.Chat) infoObject;
-                    avatarDrawable.setInfo(currentAccount, chat);
+                    avatarDrawable.setInfo(chat);
                     avatarImageView.setForUserOrChat(chat, avatarDrawable);
                     name = chat.title;
                 }
@@ -690,7 +592,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 avatarImageView.setVisibility(VISIBLE);
                 timeLeft = 3000;
             } else if (action == ACTION_VOIP_LINK_COPIED) {
-                infoText = LocaleController.getString(R.string.VoipGroupCopyInviteLinkCopied);
+                infoText = LocaleController.getString("VoipGroupCopyInviteLinkCopied", R.string.VoipGroupCopyInviteLinkCopied);
                 subInfoText = null;
                 icon = R.raw.voip_invite;
                 timeLeft = 3000;
@@ -709,8 +611,8 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                         req.msg_id = message.id;
                         req.peer = parentFragment.getMessagesController().getInputPeer(message.peer_id);
                         parentFragment.getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                            if (response instanceof TLRPC.PaymentReceipt) {
-                                parentFragment.presentFragment(new PaymentFormActivity((TLRPC.PaymentReceipt) response));
+                            if (response instanceof TLRPC.TL_payments_paymentReceipt) {
+                                parentFragment.presentFragment(new PaymentFormActivity((TLRPC.TL_payments_paymentReceipt) response));
                             }
                         }), ConnectionsManager.RequestFlagFailOnServerErrors);
                     });
@@ -761,7 +663,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                     TLRPC.Chat chat = (TLRPC.Chat) infoObject;
                     infoText = AndroidUtilities.replaceTags(LocaleController.formatString("VoipGroupYouCanNowSpeakIn", R.string.VoipGroupYouCanNowSpeakIn, chat.title));
                 } else {
-                    infoText = AndroidUtilities.replaceTags(LocaleController.getString(R.string.VoipGroupYouCanNowSpeak));
+                    infoText = AndroidUtilities.replaceTags(LocaleController.getString("VoipGroupYouCanNowSpeak", R.string.VoipGroupYouCanNowSpeak));
                 }
                 subInfoText = null;
                 icon = R.raw.voip_allow_talk;
@@ -769,9 +671,9 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             } else if (action == ACTION_VOIP_SOUND_MUTED) {
                 TLRPC.Chat chat = (TLRPC.Chat) infoObject;
                 if (ChatObject.isChannelOrGiga(chat)) {
-                    infoText = AndroidUtilities.replaceTags(LocaleController.getString(R.string.VoipChannelSoundMuted));
+                    infoText = AndroidUtilities.replaceTags(LocaleController.getString("VoipChannelSoundMuted", R.string.VoipChannelSoundMuted));
                 } else {
-                    infoText = AndroidUtilities.replaceTags(LocaleController.getString(R.string.VoipGroupSoundMuted));
+                    infoText = AndroidUtilities.replaceTags(LocaleController.getString("VoipGroupSoundMuted", R.string.VoipGroupSoundMuted));
                 }
                 subInfoText = null;
                 icon = R.raw.ic_mute;
@@ -779,20 +681,20 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             } else if (action == ACTION_VOIP_SOUND_UNMUTED) {
                 TLRPC.Chat chat = (TLRPC.Chat) infoObject;
                 if (ChatObject.isChannelOrGiga(chat)) {
-                    infoText = AndroidUtilities.replaceTags(LocaleController.getString(R.string.VoipChannelSoundUnmuted));
+                    infoText = AndroidUtilities.replaceTags(LocaleController.getString("VoipChannelSoundUnmuted", R.string.VoipChannelSoundUnmuted));
                 } else {
-                    infoText = AndroidUtilities.replaceTags(LocaleController.getString(R.string.VoipGroupSoundUnmuted));
+                    infoText = AndroidUtilities.replaceTags(LocaleController.getString("VoipGroupSoundUnmuted", R.string.VoipGroupSoundUnmuted));
                 }
                 subInfoText = null;
                 icon = R.raw.ic_unmute;
                 timeLeft = 3000;
             } else if (currentAction == ACTION_VOIP_RECORDING_STARTED || currentAction == ACTION_VOIP_VIDEO_RECORDING_STARTED) {
-                infoText = AndroidUtilities.replaceTags(currentAction == ACTION_VOIP_RECORDING_STARTED ? LocaleController.getString(R.string.VoipGroupAudioRecordStarted) : LocaleController.getString(R.string.VoipGroupVideoRecordStarted));
+                infoText = AndroidUtilities.replaceTags(currentAction == ACTION_VOIP_RECORDING_STARTED ? LocaleController.getString("VoipGroupAudioRecordStarted", R.string.VoipGroupAudioRecordStarted) : LocaleController.getString("VoipGroupVideoRecordStarted", R.string.VoipGroupVideoRecordStarted));
                 subInfoText = null;
                 icon = R.raw.voip_record_start;
                 timeLeft = 3000;
             } else if (currentAction == ACTION_VOIP_RECORDING_FINISHED || currentAction == ACTION_VOIP_VIDEO_RECORDING_FINISHED) {
-                String text = currentAction == ACTION_VOIP_RECORDING_FINISHED ? LocaleController.getString(R.string.VoipGroupAudioRecordSaved) : LocaleController.getString(R.string.VoipGroupVideoRecordSaved);
+                String text = currentAction == ACTION_VOIP_RECORDING_FINISHED ? LocaleController.getString("VoipGroupAudioRecordSaved", R.string.VoipGroupAudioRecordSaved) : LocaleController.getString("VoipGroupVideoRecordSaved", R.string.VoipGroupVideoRecordSaved);
                 subInfoText = null;
                 icon = R.raw.voip_record_saved;
                 timeLeft = 4000;
@@ -823,7 +725,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 subInfoText = null;
                 icon = R.raw.voip_unmuted;
                 timeLeft = 3000;
-            } else if (action == ACTION_VOIP_REMOVED || action == ACTION_VOIP_KICKED) {
+            } else if (action == ACTION_VOIP_REMOVED) {
                 String name;
                 if (infoObject instanceof TLRPC.User) {
                     TLRPC.User user = (TLRPC.User) infoObject;
@@ -832,13 +734,9 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                     TLRPC.Chat chat = (TLRPC.Chat) infoObject;
                     name = chat.title;
                 }
-                if (action == ACTION_VOIP_KICKED) {
-                    infoText = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.VoipConferenceKicked, name));
-                } else {
-                    infoText = AndroidUtilities.replaceTags(LocaleController.formatString(R.string.VoipGroupRemovedFromGroup, name));
-                }
+                infoText = AndroidUtilities.replaceTags(LocaleController.formatString("VoipGroupRemovedFromGroup", R.string.VoipGroupRemovedFromGroup, name));
                 subInfoText = null;
-                icon = R.raw.ic_ban;
+                icon = R.raw.voip_group_removed;
                 timeLeft = 3000;
             } else if (action == ACTION_OWNER_TRANSFERED_CHANNEL || action == ACTION_OWNER_TRANSFERED_GROUP) {
                 TLRPC.User user = (TLRPC.User) infoObject;
@@ -861,61 +759,57 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             } else if (action == ACTION_PROFILE_PHOTO_CHANGED) {
                 if (DialogObject.isUserDialog(did)) {
                     if (infoObject == null) {
-                        infoText = LocaleController.getString(R.string.MainProfilePhotoSetHint);
+                        infoText = LocaleController.getString("MainProfilePhotoSetHint", R.string.MainProfilePhotoSetHint);
                     } else {
-                        infoText = LocaleController.getString(R.string.MainProfileVideoSetHint);
+                        infoText = LocaleController.getString("MainProfileVideoSetHint", R.string.MainProfileVideoSetHint);
                     }
                 } else {
                     TLRPC.Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-did);
                     if (ChatObject.isChannel(chat) && !chat.megagroup) {
                         if (infoObject == null) {
-                            infoText = LocaleController.getString(R.string.MainChannelProfilePhotoSetHint);
+                            infoText = LocaleController.getString("MainChannelProfilePhotoSetHint", R.string.MainChannelProfilePhotoSetHint);
                         } else {
-                            infoText = LocaleController.getString(R.string.MainChannelProfileVideoSetHint);
+                            infoText = LocaleController.getString("MainChannelProfileVideoSetHint", R.string.MainChannelProfileVideoSetHint);
                         }
                     } else {
                         if (infoObject == null) {
-                            infoText = LocaleController.getString(R.string.MainGroupProfilePhotoSetHint);
+                            infoText = LocaleController.getString("MainGroupProfilePhotoSetHint", R.string.MainGroupProfilePhotoSetHint);
                         } else {
-                            infoText = LocaleController.getString(R.string.MainGroupProfileVideoSetHint);
+                            infoText = LocaleController.getString("MainGroupProfileVideoSetHint", R.string.MainGroupProfileVideoSetHint);
                         }
                     }
                 }
                 subInfoText = null;
                 icon = R.raw.contact_check;
             } else if (action == ACTION_CHAT_UNARCHIVED) {
-                infoText = LocaleController.getString(R.string.ChatWasMovedToMainList);
+                infoText = LocaleController.getString("ChatWasMovedToMainList", R.string.ChatWasMovedToMainList);
                 subInfoText = null;
                 icon = R.raw.contact_check;
             } else if (action == ACTION_ARCHIVE_HIDDEN) {
-                infoText = LocaleController.getString(R.string.ArchiveHidden);
-                subInfoText = LocaleController.getString(R.string.ArchiveHiddenInfo);
+                infoText = LocaleController.getString("ArchiveHidden", R.string.ArchiveHidden);
+                subInfoText = LocaleController.getString("ArchiveHiddenInfo", R.string.ArchiveHiddenInfo);
                 icon = R.raw.chats_swipearchive;
                 size = 48;
             } else if (currentAction == ACTION_QUIZ_CORRECT) {
-                infoText = LocaleController.getString(R.string.QuizWellDone);
-                subInfoText = LocaleController.getString(R.string.QuizWellDoneInfo);
+                infoText = LocaleController.getString("QuizWellDone", R.string.QuizWellDone);
+                subInfoText = LocaleController.getString("QuizWellDoneInfo", R.string.QuizWellDoneInfo);
                 icon = R.raw.wallet_congrats;
                 size = 44;
             } else if (currentAction == ACTION_QUIZ_INCORRECT) {
-                infoText = LocaleController.getString(R.string.QuizWrongAnswer);
-                subInfoText = LocaleController.getString(R.string.QuizWrongAnswerInfo);
+                infoText = LocaleController.getString("QuizWrongAnswer", R.string.QuizWrongAnswer);
+                subInfoText = LocaleController.getString("QuizWrongAnswerInfo", R.string.QuizWrongAnswerInfo);
                 icon = R.raw.wallet_science;
                 size = 44;
             } else if (action == ACTION_ARCHIVE_PINNED) {
-                infoText = LocaleController.getString(R.string.ArchivePinned);
+                infoText = LocaleController.getString("ArchivePinned", R.string.ArchivePinned);
                 if (MessagesController.getInstance(currentAccount).dialogFilters.isEmpty()) {
-                    subInfoText = LocaleController.getString(R.string.ArchivePinnedInfo);
+                    subInfoText = LocaleController.getString("ArchivePinnedInfo", R.string.ArchivePinnedInfo);
                 } else {
                     subInfoText = null;
                 }
                 icon = R.raw.chats_infotip;
             } else if (action == ACTION_ADDED_TO_FOLDER || action == ACTION_REMOVED_FROM_FOLDER) {
                 MessagesController.DialogFilter filter = (MessagesController.DialogFilter) infoObject2;
-                CharSequence filterName = filter.name;
-                filterName = Emoji.replaceEmoji(filterName, infoTextView.getPaint().getFontMetricsInt(), false);
-                filterName = MessageObject.replaceAnimatedEmoji(filterName, filter.entities, infoTextView.getPaint().getFontMetricsInt());
-                infoTextViewEmojiCacheType = filter.title_noanimate ? AnimatedEmojiDrawable.CACHE_TYPE_NOANIMATE_FOLDER : AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
                 if (did != 0) {
                     long dialogId = did;
                     if (DialogObject.isEncryptedDialog(did)) {
@@ -924,30 +818,24 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                     }
                     if (DialogObject.isUserDialog(dialogId)) {
                         TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
-                        String name = UserObject.getFirstName(user);
-                        if (UserObject.isUserSelf(user)) {
-                            name = LocaleController.getString(R.string.SavedMessages);
-                        } else if (UserObject.isReplyUser(user)) {
-                            name = LocaleController.getString(R.string.RepliesTitle);
-                        }
                         if (action == ACTION_ADDED_TO_FOLDER) {
-                            infoText = AndroidUtilities.replaceTags(formatSpannable(R.string.FilterUserAddedToExisting, name, filterName));
+                            infoText = AndroidUtilities.replaceTags(LocaleController.formatString("FilterUserAddedToExisting", R.string.FilterUserAddedToExisting, UserObject.getFirstName(user), filter.name));
                         } else {
-                            infoText = AndroidUtilities.replaceTags(formatSpannable(R.string.FilterUserRemovedFrom, name, filterName));
+                            infoText = AndroidUtilities.replaceTags(LocaleController.formatString("FilterUserRemovedFrom", R.string.FilterUserRemovedFrom, UserObject.getFirstName(user), filter.name));
                         }
                     } else {
                         TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
                         if (action == ACTION_ADDED_TO_FOLDER) {
-                            infoText = AndroidUtilities.replaceTags(formatSpannable(R.string.FilterChatAddedToExisting, chat.title, filterName));
+                            infoText = AndroidUtilities.replaceTags(LocaleController.formatString("FilterChatAddedToExisting", R.string.FilterChatAddedToExisting, chat.title, filter.name));
                         } else {
-                            infoText = AndroidUtilities.replaceTags(formatSpannable(R.string.FilterChatRemovedFrom, chat.title, filterName));
+                            infoText = AndroidUtilities.replaceTags(LocaleController.formatString("FilterChatRemovedFrom", R.string.FilterChatRemovedFrom, chat.title, filter.name));
                         }
                     }
                 } else {
                     if (action == ACTION_ADDED_TO_FOLDER) {
-                        infoText = AndroidUtilities.replaceTags(formatSpannable(R.string.FilterChatsAddedToExisting, LocaleController.formatPluralString("ChatsSelected", (Integer) infoObject), filterName));
+                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString("FilterChatsAddedToExisting", R.string.FilterChatsAddedToExisting, LocaleController.formatPluralString("ChatsSelected", (Integer) infoObject), filter.name));
                     } else {
-                        infoText = AndroidUtilities.replaceTags(formatSpannable(R.string.FilterChatsRemovedFrom, LocaleController.formatPluralString("ChatsSelected", (Integer) infoObject), filterName));
+                        infoText = AndroidUtilities.replaceTags(LocaleController.formatString("FilterChatsRemovedFrom", R.string.FilterChatsRemovedFrom, LocaleController.formatPluralString("ChatsSelected", (Integer) infoObject), filter.name));
                     }
                 }
                 subInfoText = null;
@@ -958,7 +846,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 icon = R.raw.ic_delete;
             } else if (action == ACTION_PREVIEW_MEDIA_DESELECTED) {
                 MediaController.PhotoEntry photo = (MediaController.PhotoEntry) infoObject;
-                infoText = photo.isVideo ? LocaleController.getString(R.string.AttachMediaVideoDeselected) : LocaleController.getString(R.string.AttachMediaPhotoDeselected);
+                infoText = photo.isVideo ? LocaleController.getString("AttachMediaVideoDeselected", R.string.AttachMediaVideoDeselected) : LocaleController.getString("AttachMediaPhotoDeselected", R.string.AttachMediaPhotoDeselected);
                 subInfoText = null;
                 icon = 0;
             } else if (action == ACTION_PIN_DIALOGS || action == ACTION_UNPIN_DIALOGS) {
@@ -975,12 +863,12 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 }
             } else {
                 if (action == ACTION_ARCHIVE_HINT) {
-                    infoText = LocaleController.getString(R.string.ChatArchived);
+                    infoText = LocaleController.getString("ChatArchived", R.string.ChatArchived);
                 } else {
-                    infoText = LocaleController.getString(R.string.ChatsArchived);
+                    infoText = LocaleController.getString("ChatsArchived", R.string.ChatsArchived);
                 }
                 if (MessagesController.getInstance(currentAccount).dialogFilters.isEmpty()) {
-                    subInfoText = LocaleController.getString(R.string.ChatArchivedInfo);
+                    subInfoText = LocaleController.getString("ChatArchivedInfo", R.string.ChatArchivedInfo);
                 } else {
                     subInfoText = null;
                 }
@@ -1015,7 +903,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 subinfoTextView.setText(subInfoText);
                 subinfoTextView.setVisibility(VISIBLE);
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-                infoTextView.setTypeface(AndroidUtilities.bold());
+                infoTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             } else {
                 layoutParams.leftMargin = AndroidUtilities.dp(58);
                 layoutParams.topMargin = AndroidUtilities.dp(13);
@@ -1038,13 +926,13 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             infoTextView.setTypeface(Typeface.DEFAULT);
             long hapticDelay = -1;
             if (currentAction == ACTION_GIGAGROUP_SUCCESS) {
-                infoTextView.setText(LocaleController.getString(R.string.BroadcastGroupConvertSuccess));
+                infoTextView.setText(LocaleController.getString("BroadcastGroupConvertSuccess", R.string.BroadcastGroupConvertSuccess));
                 leftImageView.setAnimation(R.raw.gigagroup_convert, 36, 36);
                 infoOnly = true;
                 layoutParams.topMargin = AndroidUtilities.dp(9);
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             } else if (currentAction == ACTION_GIGAGROUP_CANCEL) {
-                infoTextView.setText(LocaleController.getString(R.string.GigagroupConvertCancelHint));
+                infoTextView.setText(LocaleController.getString("GigagroupConvertCancelHint", R.string.GigagroupConvertCancelHint));
                 leftImageView.setAnimation(R.raw.chats_infotip, 36, 36);
                 infoOnly = true;
                 layoutParams.topMargin = AndroidUtilities.dp(9);
@@ -1061,25 +949,25 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 infoOnly = true;
                 leftImageView.setPadding(0, 0, 0, AndroidUtilities.dp(3));
             } else if (currentAction == ACTION_AUTO_DELETE_OFF) {
-                infoTextView.setText(LocaleController.getString(R.string.AutoDeleteHintOffText));
+                infoTextView.setText(LocaleController.getString("AutoDeleteHintOffText", R.string.AutoDeleteHintOffText));
                 leftImageView.setAnimation(R.raw.fire_off, 36, 36);
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 timeLeft = 3000;
                 leftImageView.setPadding(0, 0, 0, AndroidUtilities.dp(4));
             } else if (currentAction == ACTION_IMPORT_NOT_MUTUAL) {
-                infoTextView.setText(LocaleController.getString(R.string.ImportMutualError));
+                infoTextView.setText(LocaleController.getString("ImportMutualError", R.string.ImportMutualError));
                 leftImageView.setAnimation(R.raw.error, 36, 36);
                 infoOnly = true;
                 layoutParams.topMargin = AndroidUtilities.dp(9);
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             } else if (currentAction == ACTION_IMPORT_GROUP_NOT_ADMIN) {
-                infoTextView.setText(LocaleController.getString(R.string.ImportNotAdmin));
+                infoTextView.setText(LocaleController.getString("ImportNotAdmin", R.string.ImportNotAdmin));
                 leftImageView.setAnimation(R.raw.error, 36, 36);
                 infoOnly = true;
                 layoutParams.topMargin = AndroidUtilities.dp(9);
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             } else if (currentAction == ACTION_IMPORT_INFO) {
-                infoTextView.setText(LocaleController.getString(R.string.ImportedInfo));
+                infoTextView.setText(LocaleController.getString("ImportedInfo", R.string.ImportedInfo));
                 leftImageView.setAnimation(R.raw.imported, 36, 36);
                 leftImageView.setPadding(0, 0, 0, AndroidUtilities.dp(5));
                 infoOnly = true;
@@ -1091,38 +979,38 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 }
                 int iconRawId = R.raw.copy;
                 if (currentAction == ACTION_EMAIL_COPIED) {
-                    infoTextView.setText(LocaleController.getString(R.string.EmailCopied));
+                    infoTextView.setText(LocaleController.getString("EmailCopied", R.string.EmailCopied));
                 } else if (currentAction == ACTION_PHONE_COPIED) {
-                    infoTextView.setText(LocaleController.getString(R.string.PhoneCopied));
+                    infoTextView.setText(LocaleController.getString("PhoneCopied", R.string.PhoneCopied));
                 } else if (currentAction == ACTION_USERNAME_COPIED) {
-                    infoTextView.setText(LocaleController.getString(R.string.UsernameCopied));
+                    infoTextView.setText(LocaleController.getString("UsernameCopied", R.string.UsernameCopied));
                 } else if (currentAction == ACTION_HASHTAG_COPIED) {
-                    infoTextView.setText(LocaleController.getString(R.string.HashtagCopied));
+                    infoTextView.setText(LocaleController.getString("HashtagCopied", R.string.HashtagCopied));
                 } else if (currentAction == ACTION_MESSAGE_COPIED) {
-                    infoTextView.setText(LocaleController.getString(R.string.MessageCopied));
+                    infoTextView.setText(LocaleController.getString("MessageCopied", R.string.MessageCopied));
                 } else if (currentAction == ACTION_LINK_COPIED) {
                     iconRawId = R.raw.voip_invite;
-                    infoTextView.setText(LocaleController.getString(R.string.LinkCopied));
+                    infoTextView.setText(LocaleController.getString("LinkCopied", R.string.LinkCopied));
                 } else {
-                    infoTextView.setText(LocaleController.getString(R.string.TextCopied));
+                    infoTextView.setText(LocaleController.getString("TextCopied", R.string.TextCopied));
                 }
                 leftImageView.setAnimation(iconRawId, 30, 30);
                 timeLeft = 3000;
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             } else if (currentAction == ACTION_NOTIFY_ON) {
-                infoTextView.setText(LocaleController.getString(R.string.ChannelNotifyMembersInfoOn));
+                infoTextView.setText(LocaleController.getString("ChannelNotifyMembersInfoOn", R.string.ChannelNotifyMembersInfoOn));
                 leftImageView.setAnimation(R.raw.silent_unmute, 30, 30);
                 timeLeft = 3000;
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             } else if (currentAction == ACTION_NOTIFY_OFF) {
-                infoTextView.setText(LocaleController.getString(R.string.ChannelNotifyMembersInfoOff));
+                infoTextView.setText(LocaleController.getString("ChannelNotifyMembersInfoOff", R.string.ChannelNotifyMembersInfoOff));
                 leftImageView.setAnimation(R.raw.silent_mute, 30, 30);
                 timeLeft = 3000;
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             } else if (currentAction == ACTION_VOIP_INVITE_LINK_SENT) {
                 if (infoObject2 == null) {
                     if (did == UserConfig.getInstance(currentAccount).clientUserId) {
-                        infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.InvLinkToSavedMessages)));
+                        infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString("InvLinkToSavedMessages", R.string.InvLinkToSavedMessages)));
                     } else {
                         if (DialogObject.isChatDialog(did)) {
                             TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
@@ -1143,24 +1031,19 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 if (infoObject2 == null || infoObject2 instanceof TLRPC.TL_forumTopic) {
                     if (did == UserConfig.getInstance(currentAccount).clientUserId) {
                         if (count == 1) {
-                            infoTextView.setText(AndroidUtilities.replaceSingleTag(LocaleController.getString(R.string.FwdMessageToSavedMessages), SavedMessagesController::openSavedMessages));
+                            infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString("FwdMessageToSavedMessages", R.string.FwdMessageToSavedMessages)));
                         } else {
-                            infoTextView.setText(AndroidUtilities.replaceSingleTag(LocaleController.getString(R.string.FwdMessagesToSavedMessages), SavedMessagesController::openSavedMessages));
+                            infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString("FwdMessagesToSavedMessages", R.string.FwdMessagesToSavedMessages)));
                         }
                         leftImageView.setAnimation(R.raw.saved_messages, 30, 30);
                     } else {
                         if (DialogObject.isChatDialog(did)) {
                             TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
                             TLRPC.TL_forumTopic topic = (TLRPC.TL_forumTopic) infoObject2;
-                            String mfTitle = null;
-                            if (ChatObject.isMonoForum(chat)) {
-                                mfTitle = ForumUtilities.getMonoForumTitle(currentAccount, chat);
-                            }
-
                             if (count == 1) {
-                                infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.formatString("FwdMessageToGroup", R.string.FwdMessageToGroup, mfTitle != null ? mfTitle : (topic != null ? topic.title : chat.title))));
+                                infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.formatString("FwdMessageToGroup", R.string.FwdMessageToGroup, topic != null ? topic.title : chat.title)));
                             } else {
-                                infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.formatString("FwdMessagesToGroup", R.string.FwdMessagesToGroup, mfTitle != null ? mfTitle : (topic != null ? topic.title : chat.title))));
+                                infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.formatString("FwdMessagesToGroup", R.string.FwdMessagesToGroup, topic != null ? topic.title : chat.title)));
                             }
                         } else {
                             TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(did);
@@ -1188,7 +1071,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 Integer count = (Integer) infoObject;
                 if (infoObject2 == null) {
                     if (did == UserConfig.getInstance(currentAccount).clientUserId) {
-                        infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.BackgroundToSavedMessages)));
+                        infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString("BackgroundToSavedMessages", R.string.BackgroundToSavedMessages)));
                         leftImageView.setAnimation(R.raw.saved_messages, 30, 30);
                     } else {
                         if (DialogObject.isChatDialog(did)) {
@@ -1208,7 +1091,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 timeLeft = 3000;
             }
             subinfoTextView.setVisibility(GONE);
-            ThemeBind.textColor(undoTextView, Theme.key_undo_cancelColor, resourcesProvider);
+            undoTextView.setTextColor(getThemedColor(Theme.key_undo_cancelColor));
             undoButton.setVisibility(GONE);
 
             layoutParams.leftMargin = AndroidUtilities.dp(58);
@@ -1218,9 +1101,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             leftImageView.playAnimation();
             if (hapticDelay > 0) {
                 leftImageView.postDelayed(() -> {
-                    try {
-                        leftImageView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-                    } catch (Exception ignored) {}
+                    leftImageView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 }, hapticDelay);
             }
         } else if (currentAction == ACTION_PROXIMITY_SET || currentAction == ACTION_PROXIMITY_REMOVED) {
@@ -1231,15 +1112,15 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             leftImageView.setVisibility(VISIBLE);
 
             if (radius != 0) {
-                infoTextView.setTypeface(AndroidUtilities.bold());
+                infoTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 leftImageView.clearLayerColors();
-                setLayerColorKey("BODY", Theme.key_undo_infoColor, false);
-                setLayerColorKey("Wibe Big", Theme.key_undo_infoColor, false);
-                setLayerColorKey("Wibe Big 3", Theme.key_undo_infoColor, false);
-                setLayerColorKey("Wibe Small", Theme.key_undo_infoColor, false);
+                leftImageView.setLayerColor("BODY.**", getThemedColor(Theme.key_undo_infoColor));
+                leftImageView.setLayerColor("Wibe Big.**", getThemedColor(Theme.key_undo_infoColor));
+                leftImageView.setLayerColor("Wibe Big 3.**", getThemedColor(Theme.key_undo_infoColor));
+                leftImageView.setLayerColor("Wibe Small.**", getThemedColor(Theme.key_undo_infoColor));
 
-                infoTextView.setText(LocaleController.getString(R.string.ProximityAlertSet));
+                infoTextView.setText(LocaleController.getString("ProximityAlertSet", R.string.ProximityAlertSet));
                 leftImageView.setAnimation(R.raw.ic_unmute, 28, 28);
                 subinfoTextView.setVisibility(VISIBLE);
                 subinfoTextView.setSingleLine(false);
@@ -1257,18 +1138,18 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 infoTextView.setTypeface(Typeface.DEFAULT);
                 infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                 leftImageView.clearLayerColors();
-                setLayerColorKey("Body Main", Theme.key_undo_infoColor, false);
-                setLayerColorKey("Body Top", Theme.key_undo_infoColor, false);
-                setLayerColorKey("Line", Theme.key_undo_infoColor, false);
-                setLayerColorKey("Curve Big", Theme.key_undo_infoColor, false);
-                setLayerColorKey("Curve Small", Theme.key_undo_infoColor, false);
+                leftImageView.setLayerColor("Body Main.**", getThemedColor(Theme.key_undo_infoColor));
+                leftImageView.setLayerColor("Body Top.**", getThemedColor(Theme.key_undo_infoColor));
+                leftImageView.setLayerColor("Line.**", getThemedColor(Theme.key_undo_infoColor));
+                leftImageView.setLayerColor("Curve Big.**", getThemedColor(Theme.key_undo_infoColor));
+                leftImageView.setLayerColor("Curve Small.**", getThemedColor(Theme.key_undo_infoColor));
 
                 layoutParams.topMargin = AndroidUtilities.dp(14);
 
-                infoTextView.setText(LocaleController.getString(R.string.ProximityAlertCancelled));
+                infoTextView.setText(LocaleController.getString("ProximityAlertCancelled", R.string.ProximityAlertCancelled));
                 leftImageView.setAnimation(R.raw.ic_mute, 28, 28);
                 subinfoTextView.setVisibility(GONE);
-                ThemeBind.textColor(undoTextView, Theme.key_undo_cancelColor, resourcesProvider);
+                undoTextView.setTextColor(getThemedColor(Theme.key_undo_cancelColor));
                 undoButton.setVisibility(VISIBLE);
             }
 
@@ -1279,7 +1160,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
         } else if (currentAction == ACTION_QR_SESSION_ACCEPTED) {
             TLRPC.TL_authorization authorization = (TLRPC.TL_authorization) infoObject;
 
-            infoTextView.setText(LocaleController.getString(R.string.AuthAnotherClientOk));
+            infoTextView.setText(LocaleController.getString("AuthAnotherClientOk", R.string.AuthAnotherClientOk));
             leftImageView.setAnimation(R.raw.contact_check, 36, 36);
 
             layoutParams.leftMargin = AndroidUtilities.dp(58);
@@ -1287,9 +1168,9 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             subinfoTextView.setText(authorization.app_name);
             subinfoTextView.setVisibility(VISIBLE);
             infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            infoTextView.setTypeface(AndroidUtilities.bold());
+            infoTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
 
-            ThemeBind.textColor(undoTextView, Theme.key_text_RedRegular, resourcesProvider);
+            undoTextView.setTextColor(getThemedColor(Theme.key_text_RedRegular));
             undoImageView.setVisibility(GONE);
             undoButton.setVisibility(VISIBLE);
             leftImageView.setVisibility(VISIBLE);
@@ -1298,8 +1179,8 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             leftImageView.playAnimation();
         } else if (currentAction == ACTION_FILTERS_AVAILABLE) {
             timeLeft = 10000;
-            undoTextView.setText(LocaleController.getString(R.string.Open));
-            infoTextView.setText(LocaleController.getString(R.string.FilterAvailableTitle));
+            undoTextView.setText(LocaleController.getString("Open", R.string.Open));
+            infoTextView.setText(LocaleController.getString("FilterAvailableTitle", R.string.FilterAvailableTitle));
             leftImageView.setAnimation(R.raw.filter_new, 36, 36);
             int margin = (int) Math.ceil(undoTextView.getPaint().measureText(undoTextView.getText().toString())) + AndroidUtilities.dp(26);
 
@@ -1310,7 +1191,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             layoutParams = (FrameLayout.LayoutParams) subinfoTextView.getLayoutParams();
             layoutParams.rightMargin = margin;
 
-            String text = LocaleController.getString(R.string.FilterAvailableText);
+            String text = LocaleController.getString("FilterAvailableText", R.string.FilterAvailableText);
             SpannableStringBuilder builder = new SpannableStringBuilder(text);
             int index1 = text.indexOf('*');
             int index2 = text.lastIndexOf('*');
@@ -1336,17 +1217,17 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             infoTextView.setMinHeight(AndroidUtilities.dp(30));
             String emoji = (String) infoObject;
             if ("\uD83C\uDFB2".equals(emoji)) {
-                infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.DiceInfo2)));
+                infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString("DiceInfo2", R.string.DiceInfo2)));
                 leftImageView.setImageResource(R.drawable.dice);
             } else {
                 if ("\uD83C\uDFAF".equals(emoji)) {
-                    infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.DartInfo)));
+                    infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString("DartInfo", R.string.DartInfo)));
                 } else {
                     String info = LocaleController.getServerString("DiceEmojiInfo_" + emoji);
                     if (!TextUtils.isEmpty(info)) {
-                        infoTextView.setText(Emoji.replaceEmoji(info, infoTextView.getPaint().getFontMetricsInt(), false));
+                        infoTextView.setText(Emoji.replaceEmoji(info, infoTextView.getPaint().getFontMetricsInt(), AndroidUtilities.dp(14), false));
                     } else {
-                        infoTextView.setText(Emoji.replaceEmoji(LocaleController.formatString("DiceEmojiInfo", R.string.DiceEmojiInfo, emoji), infoTextView.getPaint().getFontMetricsInt(), false));
+                        infoTextView.setText(Emoji.replaceEmoji(LocaleController.formatString("DiceEmojiInfo", R.string.DiceEmojiInfo, emoji), infoTextView.getPaint().getFontMetricsInt(), AndroidUtilities.dp(14), false));
                     }
                 }
                 leftImageView.setImageDrawable(Emoji.getEmojiDrawable(emoji));
@@ -1357,13 +1238,13 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                 layoutParams2.width = AndroidUtilities.dp(26);
                 layoutParams2.height = AndroidUtilities.dp(26);
             }
-            undoTextView.setText(LocaleController.getString(R.string.SendDice));
+            undoTextView.setText(LocaleController.getString("SendDice", R.string.SendDice));
 
             int margin;
             if (currentAction == ACTION_DICE_INFO) {
                 margin = (int) Math.ceil(undoTextView.getPaint().measureText(undoTextView.getText().toString())) + AndroidUtilities.dp(26);
                 undoTextView.setVisibility(VISIBLE);
-                ThemeBind.textColor(undoTextView, Theme.key_undo_cancelColor, resourcesProvider);
+                undoTextView.setTextColor(getThemedColor(Theme.key_undo_cancelColor));
                 undoImageView.setVisibility(GONE);
                 undoButton.setVisibility(VISIBLE);
             } else {
@@ -1405,7 +1286,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
 
             infoTextView.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
         } else if (currentAction == ACTION_THEME_CHANGED) {
-            infoTextView.setText(LocaleController.getString(R.string.ColorThemeChanged));
+            infoTextView.setText(LocaleController.getString("ColorThemeChanged", R.string.ColorThemeChanged));
             leftImageView.setImageResource(R.drawable.toast_pallete);
 
             layoutParams.leftMargin = AndroidUtilities.dp(58);
@@ -1415,7 +1296,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             layoutParams = (FrameLayout.LayoutParams) subinfoTextView.getLayoutParams();
             layoutParams.rightMargin = AndroidUtilities.dp(48);
 
-            String text = LocaleController.getString(R.string.ColorThemeChangedInfo);
+            String text = LocaleController.getString("ColorThemeChangedInfo", R.string.ColorThemeChangedInfo);
             SpannableStringBuilder builder = new SpannableStringBuilder(text);
             int index1 = text.indexOf('*');
             int index2 = text.lastIndexOf('*');
@@ -1435,13 +1316,13 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             infoTextView.setVisibility(VISIBLE);
             infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             infoTextView.setTypeface(Typeface.DEFAULT);
-            infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString(R.string.UnlockPremiumTranscriptionHint)));
+            infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.getString("UnlockPremiumTranscriptionHint", R.string.UnlockPremiumTranscriptionHint)));
             leftImageView.setVisibility(VISIBLE);
             leftImageView.setAnimation(R.raw.voice_to_text, 36, 36);
             leftImageView.setProgress(0);
             leftImageView.playAnimation();
 
-            undoTextView.setText(LocaleController.getString(R.string.PremiumMore));
+            undoTextView.setText(LocaleController.getString("PremiumMore", R.string.PremiumMore));
             layoutParams.leftMargin = AndroidUtilities.dp(58);
             layoutParams.rightMargin = (int) Math.ceil(undoTextView.getPaint().measureText(undoTextView.getText().toString())) + AndroidUtilities.dp(26);
             layoutParams.topMargin = layoutParams.bottomMargin = AndroidUtilities.dp(6);
@@ -1455,15 +1336,15 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
         } else if (currentAction == ACTION_HINT_SWIPE_TO_REPLY) {
             infoTextView.setVisibility(VISIBLE);
             infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            infoTextView.setTypeface(AndroidUtilities.bold());
-            infoTextView.setText(LocaleController.getString(R.string.SwipeToReplyHint));
+            infoTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
+            infoTextView.setText(LocaleController.getString("SwipeToReplyHint", R.string.SwipeToReplyHint));
             leftImageView.setVisibility(VISIBLE);
             leftImageView.setAnimation(R.raw.hint_swipe_reply, (int) (36 * 1.8f), (int) (36 * 1.8f));
             leftImageView.setProgress(0);
             leftImageView.playAnimation();
 
             subinfoTextView.setVisibility(VISIBLE);
-            subinfoTextView.setText(LocaleController.getString(R.string.SwipeToReplyHintMessage));
+            subinfoTextView.setText(LocaleController.getString("SwipeToReplyHintMessage", R.string.SwipeToReplyHintMessage));
 
             layoutParams.leftMargin = AndroidUtilities.dp(58);
             layoutParams.rightMargin = (int) Math.ceil(undoTextView.getPaint().measureText(undoTextView.getText().toString())) + AndroidUtilities.dp(26);
@@ -1472,45 +1353,11 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
 
             avatarImageView.setVisibility(GONE);
             undoButton.setVisibility(GONE);
-        } else if (currentAction == ACTION_BOOSTING_SELECTOR_WARNING_CHANNEL
-                || currentAction == ACTION_BOOSTING_SELECTOR_WARNING_USERS
-                || currentAction == ACTION_BOOSTING_SELECTOR_WARNING_COUNTRY
-                || currentAction == ACTION_BOOSTING_AWAIT
-                || currentAction == ACTION_BOOSTING_ONLY_RECIPIENT_CODE
-        ) {
-            switch (currentAction) {
-                case ACTION_BOOSTING_ONLY_RECIPIENT_CODE:
-                    infoTextView.setText(LocaleController.getString(R.string.BoostingOnlyRecipientCode));
-                    break;
-                case ACTION_BOOSTING_SELECTOR_WARNING_USERS:
-                    infoTextView.setText(LocaleController.getString(R.string.BoostingSelectUpToWarningUsers));
-                    break;
-                case ACTION_BOOSTING_SELECTOR_WARNING_CHANNEL:
-                    infoTextView.setText(LocaleController.formatPluralString("BoostingSelectUpToWarningChannelsGroupsPlural", (int) BoostRepository.giveawayAddPeersMax()));
-                    break;
-                case ACTION_BOOSTING_SELECTOR_WARNING_COUNTRY:
-                    infoTextView.setText(LocaleController.formatPluralString("BoostingSelectUpToWarningCountriesPlural", (int) BoostRepository.giveawayCountriesMax()));
-                    break;
-                case ACTION_BOOSTING_AWAIT:
-                    infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.formatPluralString("BoostingWaitWarningPlural", BoostRepository.boostsPerSentGift())));
-                    break;
-            }
-            layoutParams.leftMargin = AndroidUtilities.dp(58);
-            layoutParams.rightMargin = AndroidUtilities.dp(8);
-            infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            undoButton.setVisibility(GONE);
-            infoTextView.setTypeface(Typeface.DEFAULT);
-            subinfoTextView.setVisibility(GONE);
-
-            leftImageView.setVisibility(VISIBLE);
-            leftImageView.setAnimation(R.raw.chats_infotip, 36, 36);
-            leftImageView.setProgress(0);
-            leftImageView.playAnimation();
         } else if (currentAction == ACTION_ARCHIVE || currentAction == ACTION_ARCHIVE_FEW) {
             if (action == ACTION_ARCHIVE) {
-                infoTextView.setText(LocaleController.getString(R.string.ChatArchived));
+                infoTextView.setText(LocaleController.getString("ChatArchived", R.string.ChatArchived));
             } else {
-                infoTextView.setText(LocaleController.getString(R.string.ChatsArchived));
+                infoTextView.setText(LocaleController.getString("ChatsArchived", R.string.ChatsArchived));
             }
 
             layoutParams.leftMargin = AndroidUtilities.dp(58);
@@ -1530,7 +1377,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             layoutParams.leftMargin = AndroidUtilities.dp(58);
 
             MediaController.PhotoEntry photoEntry = (MediaController.PhotoEntry) infoObject;
-            infoTextView.setText(photoEntry.isVideo ? LocaleController.getString(R.string.AttachMediaVideoDeselected) : LocaleController.getString(R.string.AttachMediaPhotoDeselected));
+            infoTextView.setText(photoEntry.isVideo ? LocaleController.getString("AttachMediaVideoDeselected", R.string.AttachMediaVideoDeselected) : LocaleController.getString("AttachMediaPhotoDeselected", R.string.AttachMediaPhotoDeselected));
             undoButton.setVisibility(VISIBLE);
             infoTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             infoTextView.setTypeface(Typeface.DEFAULT);
@@ -1576,7 +1423,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                     layoutParams.rightMargin = margin;
 
                     infoTextView.setText(LocaleController.formatString("FolderLinkDeletedTitle", R.string.FolderLinkDeletedTitle, folderName));
-                    infoTextView.setTypeface(AndroidUtilities.bold());
+                    infoTextView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
 
                     subinfoTextView.setVisibility(VISIBLE);
                     subinfoTextView.setText(LocaleController.formatPluralString("FolderLinkDeletedSubtitle", chatsCount));
@@ -1585,34 +1432,19 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
                     infoTextView.setText(AndroidUtilities.replaceTags(LocaleController.formatString("FolderLinkDeleted", R.string.FolderLinkDeleted, (folderName == null ? "" : folderName).replace('*', '✱'))));
                 }
             } else if (currentAction == ACTION_CLEAR_DATES || currentAction == ACTION_CLEAR || currentAction == ACTION_CLEAR_FEW) {
-                infoTextView.setText(LocaleController.getString(R.string.HistoryClearedUndo));
+                infoTextView.setText(LocaleController.getString("HistoryClearedUndo", R.string.HistoryClearedUndo));
             } else if (currentAction == ACTION_DELETE_FEW) {
-                infoTextView.setText(LocaleController.getString(R.string.ChatsDeletedUndo));
-            } else if (currentAction == ACTION_LEAVE) {
-                if (DialogObject.isChatDialog(did)) {
-                    TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
-                    if (ChatObject.isMonoForum(chat)) {
-                        infoTextView.setText(LocaleController.getString(R.string.MonoforumDeletedUndo));
-                    } else if (ChatObject.isChannel(chat) && !chat.megagroup) {
-                        infoTextView.setText(LocaleController.getString(R.string.ChannelLeftUndo));
-                    } else {
-                        infoTextView.setText(LocaleController.getString(R.string.GroupLeftUndo));
-                    }
-                } else {
-                    infoTextView.setText(LocaleController.getString(R.string.ChatDeletedUndo));
-                }
+                infoTextView.setText(LocaleController.getString("ChatsDeletedUndo", R.string.ChatsDeletedUndo));
             } else {
                 if (DialogObject.isChatDialog(did)) {
                     TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
-                    if (ChatObject.isMonoForum(chat)) {
-                        infoTextView.setText(LocaleController.getString(R.string.MonoforumDeletedUndo));
-                    } else if (ChatObject.isChannel(chat) && !chat.megagroup) {
-                        infoTextView.setText(LocaleController.getString(R.string.ChannelDeletedUndo));
+                    if (ChatObject.isChannel(chat) && !chat.megagroup) {
+                        infoTextView.setText(LocaleController.getString("ChannelDeletedUndo", R.string.ChannelDeletedUndo));
                     } else {
-                        infoTextView.setText(LocaleController.getString(R.string.GroupDeletedUndo));
+                        infoTextView.setText(LocaleController.getString("GroupDeletedUndo", R.string.GroupDeletedUndo));
                     }
                 } else {
-                    infoTextView.setText(LocaleController.getString(R.string.ChatDeletedUndo));
+                    infoTextView.setText(LocaleController.getString("ChatDeletedUndo", R.string.ChatDeletedUndo));
                 }
             }
             if (currentAction != ACTION_CLEAR_DATES) {
@@ -1718,7 +1550,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
             backgroundDrawable.draw(canvas);
         }
 
-        if (currentAction == ACTION_DELETE || currentAction == ACTION_LEAVE || currentAction == ACTION_CLEAR || currentAction == ACTION_DELETE_FEW || currentAction == ACTION_CLEAR_FEW || currentAction == ACTION_CLEAR_DATES || currentAction == ACTION_SHARED_FOLDER_DELETED) {
+        if (currentAction == ACTION_DELETE || currentAction == ACTION_CLEAR || currentAction == ACTION_DELETE_FEW || currentAction == ACTION_CLEAR_FEW || currentAction == ACTION_CLEAR_DATES || currentAction == ACTION_SHARED_FOLDER_DELETED) {
             int newSeconds = timeLeft > 0 ? (int) Math.ceil(timeLeft / 1000.0f) : 0;
             if (prevSeconds != newSeconds) {
                 prevSeconds = newSeconds;
@@ -1777,7 +1609,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
         if (timeLeft <= 0) {
             hide(true, hideAnimationType);
         }
-
+        
         if (currentAction != ACTION_PREVIEW_MEDIA_DESELECTED) {
             invalidate();
         }

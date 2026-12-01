@@ -21,6 +21,8 @@ import android.content.IntentFilter;
 import android.database.Cursor;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
@@ -42,6 +44,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.radolyn.ayugram.AyuConstants;
+
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
@@ -51,7 +55,6 @@ import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
-import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
@@ -67,7 +70,6 @@ import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Adapters.FiltersView;
 import org.telegram.ui.Cells.GraySectionCell;
@@ -93,8 +95,8 @@ import java.util.StringTokenizer;
 public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLayout {
 
     public interface DocumentSelectActivityDelegate {
-        void didSelectFiles(ArrayList<String> files, String caption, ArrayList<TLRPC.MessageEntity> captionEntities, ArrayList<MessageObject> fmessages, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long effectId, boolean invertMedia, long payStars);
-        default void didSelectPhotos(ArrayList<SendMessagesHelper.SendingMediaInfo> photos, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
+        void didSelectFiles(ArrayList<String> files, String caption, ArrayList<MessageObject> fmessages, boolean notify, int scheduleDate);
+        default void didSelectPhotos(ArrayList<SendMessagesHelper.SendingMediaInfo> photos, boolean notify, int scheduleDate) {
 
         }
 
@@ -133,6 +135,8 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
     private boolean sendPressed;
 
+    private boolean ignoreLayout;
+
     private StickerEmptyView emptyView;
     private float additionalTranslationY;
 
@@ -142,7 +146,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     private boolean receiverRegistered = false;
     private DocumentSelectActivityDelegate delegate;
     private HashMap<String, ListItem> selectedFiles = new HashMap<>();
-    public ArrayList<String> selectedFilesOrder = new ArrayList<>();
+    private ArrayList<String> selectedFilesOrder = new ArrayList<>();
     private HashMap<FilteredSearchView.MessageHashId, MessageObject> selectedMessages = new HashMap<>();
     private boolean scrolling;
     private int maxSelectedFiles = -1;
@@ -218,15 +222,11 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             filter.addAction(Intent.ACTION_MEDIA_UNMOUNTABLE);
             filter.addAction(Intent.ACTION_MEDIA_UNMOUNTED);
             filter.addDataScheme("file");
-            if (Build.VERSION.SDK_INT >= 33) {
-                ApplicationLoader.applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                ApplicationLoader.applicationContext.registerReceiver(receiver, filter);
-            }
+            ApplicationLoader.applicationContext.registerReceiver(receiver, filter);
         }
 
         ActionBarMenu menu = parentAlert.actionBar.createMenu();
-        searchItem = menu.addItem(search_button, R.drawable.outline_header_search).setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
+        searchItem = menu.addItem(search_button, R.drawable.ic_ab_search).setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
             @Override
             public void onSearchExpand() {
                 searching = true;
@@ -257,15 +257,15 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 searchAdapter.updateFiltersView(true, null, null,true);
             }
         });
-        searchItem.setSearchFieldHint(LocaleController.getString(R.string.Search));
-        searchItem.setContentDescription(LocaleController.getString(R.string.Search));
+        searchItem.setSearchFieldHint(LocaleController.getString("Search", R.string.Search));
+        searchItem.setContentDescription(LocaleController.getString("Search", R.string.Search));
         EditTextBoldCursor editText = searchItem.getSearchField();
-        ThemeBind.textColor(editText, Theme.key_dialogTextBlack, resourcesProvider);
-        ThemeBind.cursorColor(editText, Theme.key_dialogTextBlack, resourcesProvider);
-        ThemeBind.hintTextColor(editText, Theme.key_chat_messagePanelHint, resourcesProvider);
+        editText.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        editText.setCursorColor(getThemedColor(Theme.key_dialogTextBlack));
+        editText.setHintTextColor(getThemedColor(Theme.key_chat_messagePanelHint));
 
         sortItem = menu.addItem(sort_button, sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
-        sortItem.setContentDescription(LocaleController.getString(R.string.AccDescrContactSorting));
+        sortItem.setContentDescription(LocaleController.getString("AccDescrContactSorting", R.string.AccDescrContactSorting));
 
         addView(loadingView = new FlickerLoadingView(context, resourcesProvider));
 
@@ -314,6 +314,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         backgroundListView.setLayoutManager(backgroundLayoutManager = new FillLastLinearLayoutManager(context, LinearLayoutManager.VERTICAL, false, AndroidUtilities.dp(56), backgroundListView));
         backgroundListView.setClipToPadding(false);
         backgroundListView.setAdapter(backgroundListAdapter = new ListAdapter(context));
+        backgroundListView.setPadding(0, 0, 0, AndroidUtilities.dp(48));
         addView(backgroundListView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         backgroundListView.setVisibility(View.GONE);
 
@@ -336,21 +337,16 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
             }
         };
-        listView.setSections();
-        setBlur3Capture(listView);
-        iBlur3CaptureView = listView;
-        occupyStatusBar = true;
-        occupyNavigationBar = true;
         listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_DATE);
         listView.setVerticalScrollBarEnabled(false);
-        listView.setLayoutManager(layoutManager = new FillLastLinearLayoutManager(context, LinearLayoutManager.VERTICAL, false, AndroidUtilities.dp(56) + AndroidUtilities.statusBarHeight, listView) {
+        listView.setLayoutManager(layoutManager = new FillLastLinearLayoutManager(context, LinearLayoutManager.VERTICAL, false, AndroidUtilities.dp(56), listView) {
             @Override
             public void smoothScrollToPosition(RecyclerView recyclerView, RecyclerView.State state, int position) {
                 LinearSmoothScroller linearSmoothScroller = new LinearSmoothScroller(recyclerView.getContext()) {
                     @Override
                     public int calculateDyToMakeVisible(View view, int snapPreference) {
                         int dy = super.calculateDyToMakeVisible(view, snapPreference);
-                        dy -= (listView.getPaddingTop() - AndroidUtilities.statusBarHeight - AndroidUtilities.dp(56));
+                        dy -= (listView.getPaddingTop() - AndroidUtilities.dp(56));
                         return dy;
                     }
 
@@ -365,6 +361,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         });
         listView.setClipToPadding(false);
         listView.setAdapter(listAdapter);
+        listView.setPadding(0, 0, 0, AndroidUtilities.dp(48));
         addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         searchAdapter = new SearchAdapter(context);
 
@@ -394,11 +391,8 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     int top = parentAlert.scrollOffsetY[0] - backgroundPaddingTop - offset;
                     if (top + backgroundPaddingTop < ActionBar.getCurrentActionBarHeight()) {
                         RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(0);
-                        if (holder != null) {
-                            final int dy = holder.itemView.getTop() - AndroidUtilities.statusBarHeight - AndroidUtilities.dp(56);
-                            if (dy > 0) {
-                                listView.smoothScrollBy(0, dy);
-                            }
+                        if (holder != null && holder.itemView.getTop() > AndroidUtilities.dp(56)) {
+                            listView.smoothScrollBy(0, holder.itemView.getTop() - AndroidUtilities.dp(56));
                         }
                     }
                 }
@@ -424,9 +418,6 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     isExternalStorageManager = Environment.isExternalStorageManager();
                 }
                 if (!BuildVars.NO_SCOPED_STORAGE && (item.icon == R.drawable.files_storage || item.icon == R.drawable.files_internal) && !isExternalStorageManager) {
-                    if (!parentAlert.checkEditingCaptionLimit()) {
-                        return;
-                    }
                     delegate.startDocumentSelectActivity();
                 } else if (file == null) {
                     if (item.icon == R.drawable.files_gallery) {
@@ -448,7 +439,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                             }
 
                             @Override
-                            public void actionButtonPressed(boolean canceled, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+                            public void actionButtonPressed(boolean canceled, boolean notify, int scheduleDate) {
                                 if (!canceled) {
                                     sendSelectedPhotos(selectedPhotos, selectedPhotosOrder, notify, scheduleDate);
                                 }
@@ -465,7 +456,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                             }
                         });
                         fragment.setMaxSelectedPhotos(maxSelectedFiles, false);
-                        parentAlert.presentFragment(fragment);
+                        parentAlert.baseFragment.presentFragment(fragment);
                         parentAlert.dismiss(true);
                     } else if (item.icon == R.drawable.files_music) {
                         if (delegate != null) {
@@ -528,8 +519,8 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             filtersView.cancelClickRunnables(true);
             searchAdapter.addSearchFilter(filtersView.getFilterAt(position));
         });
-        ThemeBind.backgroundColor(filtersView, Theme.key_dialogBackground, resourcesProvider);
-        addView(filtersView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.TOP));
+        filtersView.setBackgroundColor(getThemedColor(Theme.key_dialogBackground));
+        addView(filtersView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
         filtersView.setTranslationY(-AndroidUtilities.dp(44));
         filtersView.setVisibility(INVISIBLE);
 
@@ -645,22 +636,10 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     }
 
     @Override
-    public void checkColors() {
-        try {
-            if (searchItem != null && searchItem.getSearchField() != null) {
-                searchItem.getSearchField().setCursorColor(getThemedColor(Theme.key_dialogTextBlack));
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-    }
-
-    @Override
-    public void onDestroy() {
+    void onDestroy() {
         try {
             if (receiverRegistered) {
                 ApplicationLoader.applicationContext.unregisterReceiver(receiver);
-                receiverRegistered = false;
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -672,7 +651,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     }
 
     @Override
-    public void onMenuItemClick(int id) {
+    void onMenuItemClick(int id) {
         if (id == sort_button) {
             SharedConfig.toggleSortFilesByName();
             sortByName = SharedConfig.sortFilesByName;
@@ -684,18 +663,18 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     }
 
     @Override
-    public int needsActionBar() {
+    int needsActionBar() {
         return 1;
     }
 
     @Override
-    public int getCurrentItemTop() {
+    int getCurrentItemTop() {
         if (listView.getChildCount() <= 0) {
             return Integer.MAX_VALUE;
         }
         View child = listView.getChildAt(0);
         RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findContainingViewHolder(child);
-        int top = (int) child.getY() - AndroidUtilities.statusBarHeight - AndroidUtilities.dp(4) - AndroidUtilities.dp(8);
+        int top = (int) child.getY() - AndroidUtilities.dp(8);
         int newOffset = top > 0 && holder != null && holder.getAdapterPosition() == 0 ? top : 0;
         if (top >= 0 && holder != null && holder.getAdapterPosition() == 0) {
             newOffset = top;
@@ -710,17 +689,17 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     }
 
     @Override
-    public int getListTopPadding() {
+    int getListTopPadding() {
         return listView.getPaddingTop();
     }
 
     @Override
-    public int getFirstOffset() {
+    int getFirstOffset() {
         return getListTopPadding() + AndroidUtilities.dp(5);
     }
 
     @Override
-    public void onPreMeasure(int availableWidth, int availableHeight) {
+    void onPreMeasure(int availableWidth, int availableHeight) {
         int padding;
         if (parentAlert.actionBar.isSearchFieldVisible() || parentAlert.sizeNotifierFrameLayout.measureKeyboardHeight() > AndroidUtilities.dp(20)) {
             padding = AndroidUtilities.dp(56);
@@ -737,49 +716,54 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             }
             parentAlert.setAllowNestedScroll(true);
         }
-        padding += AndroidUtilities.statusBarHeight;
-        listView.setPaddingWithoutRequestLayout(0, padding, 0, listPaddingBottom);
+        if (listView.getPaddingTop() != padding) {
+            ignoreLayout = true;
+            listView.setPadding(0, padding, 0, AndroidUtilities.dp(48));
+            ignoreLayout = false;
+        }
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) filtersView.getLayoutParams();
         layoutParams.topMargin = ActionBar.getCurrentActionBarHeight();
     }
 
     @Override
-    public int getButtonsHideOffset() {
+    int getButtonsHideOffset() {
         return AndroidUtilities.dp(62);
     }
 
     @Override
-    public void scrollToTop() {
+    public void requestLayout() {
+        if (ignoreLayout) {
+            return;
+        }
+        super.requestLayout();
+    }
+
+    @Override
+    void scrollToTop() {
         listView.smoothScrollToPosition(0);
     }
 
     @Override
-    public int getSelectedItemsCount() {
+    int getSelectedItemsCount() {
         return selectedFiles.size() + selectedMessages.size();
     }
 
     @Override
-    public boolean sendSelectedItems(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long effectId, boolean invertMedia) {
+    void sendSelectedItems(boolean notify, int scheduleDate) {
         if (selectedFiles.size() == 0 && selectedMessages.size() == 0 || delegate == null || sendPressed) {
-            return false;
+            return;
         }
-        final ArrayList<MessageObject> fmessages = new ArrayList<>();
-        final Iterator<FilteredSearchView.MessageHashId> idIterator = selectedMessages.keySet().iterator();
+        sendPressed = true;
+        ArrayList<MessageObject> fmessages = new ArrayList<>();
+        Iterator<FilteredSearchView.MessageHashId> idIterator = selectedMessages.keySet().iterator();
         while (idIterator.hasNext()) {
             FilteredSearchView.MessageHashId hashId = idIterator.next();
             fmessages.add(selectedMessages.get(hashId));
         }
-        final ArrayList<String> files = new ArrayList<>(selectedFilesOrder);
+        ArrayList<String> files = new ArrayList<>(selectedFilesOrder);
+        delegate.didSelectFiles(files, parentAlert.commentTextView.getText().toString(), fmessages, notify, scheduleDate);
 
-        final CharSequence[] message = new CharSequence[]{ parentAlert.getCommentView().getText() };
-        final ArrayList<TLRPC.MessageEntity> captionEntities = MediaDataController.getInstance(parentAlert.currentAccount).getEntities(message, true);
-        final String caption = message[0].toString();
-
-        return AlertsCreator.ensurePaidMessageConfirmation(parentAlert.currentAccount, parentAlert.getDialogId(), (!TextUtils.isEmpty(caption) ? 1 : 0) + files.size() + parentAlert.getAdditionalMessagesCount(), payStars -> {
-            sendPressed = true;
-            delegate.didSelectFiles(files, caption, captionEntities, fmessages, notify, scheduleDate, 0, effectId, invertMedia, payStars);
-            parentAlert.dismiss(true);
-        });
+        parentAlert.dismiss(true);
     }
 
     private boolean onItemClick(View view, Object object) {
@@ -796,7 +780,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 add = false;
             } else {
                 if (!item.file.canRead()) {
-                    showErrorBox(LocaleController.getString(R.string.AccessError));
+                    showErrorBox(LocaleController.getString("AccessError", R.string.AccessError));
                     return false;
                 }
                 if (canSelectOnlyImageFiles && item.thumb == null) {
@@ -804,7 +788,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     return false;
                 }
                 if ((item.file.length() > FileLoader.DEFAULT_MAX_FILE_SIZE && !UserConfig.getInstance(UserConfig.selectedAccount).isPremium()) || item.file.length() > FileLoader.DEFAULT_MAX_FILE_SIZE_PREMIUM) {
-                    LimitReachedBottomSheet limitReachedBottomSheet = new LimitReachedBottomSheet(parentAlert.baseFragment, parentAlert.getContainer().getContext(), LimitReachedBottomSheet.TYPE_LARGE_FILE, UserConfig.selectedAccount, null);
+                    LimitReachedBottomSheet limitReachedBottomSheet = new LimitReachedBottomSheet(parentAlert.baseFragment, parentAlert.getContainer().getContext(), LimitReachedBottomSheet.TYPE_LARGE_FILE, UserConfig.selectedAccount);
                     limitReachedBottomSheet.setVeryLargeFile(true);
                     limitReachedBottomSheet.show();
                     return false;
@@ -818,9 +802,6 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 }
                 if (item.file.length() == 0) {
                     return false;
-                }
-                if (parentAlert.storyMediaPicker) {
-
                 }
                 selectedFiles.put(path, item);
                 selectedFilesOrder.add(path);
@@ -843,20 +824,6 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         } else {
             return false;
         }
-
-        if (parentAlert.isPollAttach) {
-            if (selectedFiles.isEmpty() && selectedMessages.isEmpty() || delegate == null || sendPressed) {
-                return true;
-            }
-            final ArrayList<MessageObject> fmessages = new ArrayList<>();
-            for (FilteredSearchView.MessageHashId hashId : selectedMessages.keySet()) {
-                fmessages.add(selectedMessages.get(hashId));
-            }
-            final ArrayList<String> files = new ArrayList<>(selectedFilesOrder);
-            delegate.didSelectFiles(files, null, null, fmessages, false, 0, 0, 0, false, 0);
-            return true;
-        }
-
         if (view instanceof SharedDocumentCell) {
             ((SharedDocumentCell) view).setChecked(add, true);
         }
@@ -871,7 +838,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
         }
         if (file.length() == 0 || mimeType == null || !RingtoneDataStore.ringtoneSupportedMimeType.contains(mimeType)) {
-            BulletinFactory.of(parentAlert.getContainer(), null).createErrorBulletinSubtitle(LocaleController.formatString("InvalidFormatError", R.string.InvalidFormatError), LocaleController.getString(R.string.ErrorRingtoneInvalidFormat), null).show();
+            BulletinFactory.of(parentAlert.getContainer(), null).createErrorBulletinSubtitle(LocaleController.formatString("InvalidFormatError", R.string.InvalidFormatError), LocaleController.formatString("ErrorInvalidRingtone", R.string.ErrorRingtoneInvalidFormat), null).show();
             return false;
         }
         if (file.length() > MessagesController.getInstance(UserConfig.selectedAccount).ringtoneSizeMax) {
@@ -923,7 +890,6 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     info.path = photoEntry.path;
                 }
                 info.thumbPath = photoEntry.thumbPath;
-                info.coverPath = photoEntry.coverPath;
                 info.videoEditedInfo = photoEntry.editedInfo;
                 info.isVideo = photoEntry.isVideo;
                 info.caption = photoEntry.caption != null ? photoEntry.caption.toString() : null;
@@ -932,9 +898,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 info.ttl = photoEntry.ttl;
             }
         }
-        AlertsCreator.ensurePaidMessageConfirmation(parentAlert.currentAccount, parentAlert.getDialogId(), media.size() + parentAlert.getAdditionalMessagesCount(), payStars -> {
-            delegate.didSelectPhotos(media, notify, scheduleDate, 0, payStars);
-        });
+        delegate.didSelectPhotos(media, notify, scheduleDate);
     }
 
     public void loadRecentFiles() {
@@ -954,7 +918,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                         long fileSize = cursor.getLong(3);
                         String mimeType = cursor.getString(4);
 
-                        if (duration > MessagesController.getInstance(UserConfig.selectedAccount).ringtoneDurationMax * 1000 || fileSize > MessagesController.getInstance(UserConfig.selectedAccount).ringtoneSizeMax || (!TextUtils.isEmpty(mimeType) && !("audio/mpeg".equals(mimeType) || !"audio/mpeg4".equals(mimeType)))) {
+                        if (duration > MessagesController.getInstance(UserConfig.selectedAccount).ringtoneDurationMax * 1000L || fileSize > MessagesController.getInstance(UserConfig.selectedAccount).ringtoneSizeMax || (!TextUtils.isEmpty(mimeType) && !("audio/mpeg".equals(mimeType) || !"audio/mpeg4".equals(mimeType)))) {
                             continue;
                         }
                         
@@ -985,15 +949,11 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
     private void checkDirectory(File rootDir) {
         File[] files = rootDir.listFiles();
-        File storiesDir = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_STORIES);
         if (files != null) {
             for (int a = 0; a < files.length; a++) {
                 File file = files[a];
-                if (file.isDirectory() && file.getName().equals("Telegram")) {
+                if (file.isDirectory() && file.getName().equals(AyuConstants.APP_NAME)) {
                     checkDirectory(file);
-                    continue;
-                }
-                if (file.equals(storiesDir)) {
                     continue;
                 }
                 ListItem item = new ListItem();
@@ -1074,7 +1034,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     }
 
     @Override
-    public void onShow(ChatAttachAlert.AttachAlertLayout previousLayout) {
+    void onShow(ChatAttachAlert.AttachAlertLayout previousLayout) {
         selectedFiles.clear();
         selectedMessages.clear();
         searchAdapter.currentSearchFilters.clear();
@@ -1083,13 +1043,13 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         listRoots();
         updateSearchButton();
         updateEmptyView();
-        parentAlert.actionBar.setTitle(LocaleController.getString(R.string.SelectFile));
+        parentAlert.actionBar.setTitle(LocaleController.getString("SelectFile", R.string.SelectFile));
         sortItem.setVisibility(VISIBLE);
         layoutManager.scrollToPositionWithOffset(0, 0);
     }
 
     @Override
-    public void onHide() {
+    void onHide() {
         sortItem.setVisibility(GONE);
         searchItem.setVisibility(GONE);
     }
@@ -1191,7 +1151,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     return true;
                 }
             }
-            showErrorBox(LocaleController.getString(R.string.AccessError));
+            showErrorBox(LocaleController.getString("AccessError", R.string.AccessError));
             return false;
         }
         File[] files;
@@ -1202,20 +1162,14 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             return false;
         }
         if (files == null) {
-            showErrorBox(LocaleController.getString(R.string.UnknownError));
+            showErrorBox(LocaleController.getString("UnknownError", R.string.UnknownError));
             return false;
         }
         currentDir = dir;
         listAdapter.items.clear();
-
-        File storiesDir = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_STORIES);
         for (int a = 0; a < files.length; a++) {
             File file = files[a];
             if (file.getName().indexOf('.') == 0) {
-                continue;
-            }
-
-            if (file.equals(storiesDir)) {
                 continue;
             }
             ListItem item = new ListItem();
@@ -1223,7 +1177,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             item.file = file;
             if (file.isDirectory()) {
                 item.icon = R.drawable.files_folder;
-                item.subtitle = LocaleController.getString(R.string.Folder);
+                item.subtitle = LocaleController.getString("Folder", R.string.Folder);
             } else {
                 hasFiles = true;
                 String fname = file.getName();
@@ -1242,12 +1196,12 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         if (listAdapter.history.size() > 0) {
             HistoryEntry entry = listAdapter.history.get(listAdapter.history.size() - 1);
             if (entry.dir == null) {
-                item.subtitle = LocaleController.getString(R.string.Folder);
+                item.subtitle = LocaleController.getString("Folder", R.string.Folder);
             } else {
                 item.subtitle = entry.dir.toString();
             }
         } else {
-            item.subtitle = LocaleController.getString(R.string.Folder);
+            item.subtitle = LocaleController.getString("Folder", R.string.Folder);
         }
         item.icon = R.drawable.files_folder;
         item.file = null;
@@ -1263,7 +1217,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     }
 
     private void showErrorBox(String error) {
-        new AlertDialog.Builder(getContext(), resourcesProvider).setTitle(LocaleController.getString(R.string.AppName)).setMessage(error).setPositiveButton(LocaleController.getString(R.string.OK), null).show();
+        new AlertDialog.Builder(getContext(), resourcesProvider).setTitle(LocaleController.getString("AppName", R.string.AppName)).setMessage(error).setPositiveButton(LocaleController.getString("OK", R.string.OK), null).show();
     }
 
     @SuppressLint("NewApi")
@@ -1280,9 +1234,9 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         // TODO add permission for read all files and uncomment for direct version
 //        if (!BuildVars.NO_SCOPED_STORAGE && !isExternalStorageManager) {
 //            ListItem ext = new ListItem();
-//            ext.title = LocaleController.getString(R.string.InternalStorage);
+//            ext.title = LocaleController.getString("InternalStorage", R.string.InternalStorage);
 //            ext.icon = R.drawable.files_storage;
-//            ext.subtitle = LocaleController.getString(R.string.InternalFolderInfo);
+//            ext.subtitle = LocaleController.getString("InternalFolderInfo", R.string.InternalFolderInfo);
 //            items.add(ext);
 //        } else {
             String defaultPath = Environment.getExternalStorageDirectory().getPath();
@@ -1290,13 +1244,13 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             if (defaultPathState.equals(Environment.MEDIA_MOUNTED) || defaultPathState.equals(Environment.MEDIA_MOUNTED_READ_ONLY)) {
                 ListItem ext = new ListItem();
                 if (Environment.isExternalStorageRemovable()) {
-                    ext.title = LocaleController.getString(R.string.SdCard);
+                    ext.title = LocaleController.getString("SdCard", R.string.SdCard);
                     ext.icon = R.drawable.files_internal;
-                    ext.subtitle = LocaleController.getString(R.string.ExternalFolderInfo);
+                    ext.subtitle = LocaleController.getString("ExternalFolderInfo", R.string.ExternalFolderInfo);
                 } else {
-                    ext.title = LocaleController.getString(R.string.InternalStorage);
+                    ext.title = LocaleController.getString("InternalStorage", R.string.InternalStorage);
                     ext.icon = R.drawable.files_storage;
-                    ext.subtitle = LocaleController.getString(R.string.InternalFolderInfo);
+                    ext.subtitle = LocaleController.getString("InternalFolderInfo", R.string.InternalFolderInfo);
                 }
                 ext.file = Environment.getExternalStorageDirectory();
                 listAdapter.items.add(ext);
@@ -1333,11 +1287,11 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                                 try {
                                     ListItem item = new ListItem();
                                     if (path.toLowerCase().contains("sd")) {
-                                        item.title = LocaleController.getString(R.string.SdCard);
+                                        item.title = LocaleController.getString("SdCard", R.string.SdCard);
                                     } else {
-                                        item.title = LocaleController.getString(R.string.ExternalStorage);
+                                        item.title = LocaleController.getString("ExternalStorage", R.string.ExternalStorage);
                                     }
-                                    item.subtitle = LocaleController.getString(R.string.ExternalFolderInfo);
+                                    item.subtitle = LocaleController.getString("ExternalFolderInfo", R.string.ExternalFolderInfo);
                                     item.icon = R.drawable.files_internal;
                                     item.file = new File(path);
                                     listAdapter.items.add(item);
@@ -1363,11 +1317,11 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
         ListItem fs;
         try {
-            File telegramPath = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "Telegram");
+            File telegramPath = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), AyuConstants.APP_NAME);
             if (telegramPath.exists()) {
                 fs = new ListItem();
-                fs.title = "Telegram";
-                fs.subtitle = LocaleController.getString(R.string.AppFolderInfo);
+                fs.title = LocaleController.getString("AppName", R.string.AppName);
+                fs.subtitle = LocaleController.getString("AppFolderInfo", R.string.AppFolderInfo);
                 fs.icon = R.drawable.files_folder;
                 fs.file = telegramPath;
                 listAdapter.items.add(fs);
@@ -1376,10 +1330,10 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             FileLog.e(e);
         }
 
-        if (!isSoundPicker && (parentAlert == null || !parentAlert.isPollAttach)) {
+        if (!isSoundPicker) {
             fs = new ListItem();
-            fs.title = LocaleController.getString(R.string.Gallery);
-            fs.subtitle = LocaleController.getString(R.string.GalleryInfo);
+            fs.title = LocaleController.getString("Gallery", R.string.Gallery);
+            fs.subtitle = LocaleController.getString("GalleryInfo", R.string.GalleryInfo);
             fs.icon = R.drawable.files_gallery;
             fs.file = null;
             listAdapter.items.add(fs);
@@ -1387,8 +1341,8 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
         if (allowMusic) {
             fs = new ListItem();
-            fs.title = LocaleController.getString(R.string.AttachMusic);
-            fs.subtitle = LocaleController.getString(R.string.MusicInfo);
+            fs.title = LocaleController.getString("AttachMusic", R.string.AttachMusic);
+            fs.subtitle = LocaleController.getString("MusicInfo", R.string.MusicInfo);
             fs.icon = R.drawable.files_music;
             fs.file = null;
             listAdapter.items.add(fs);
@@ -1484,15 +1438,14 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     break;
                 case 2:
                     view = new ShadowSectionCell(mContext);
-                    // Drawable drawable = Theme.getThemedDrawableByKey(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow);
-                    // CombinedDrawable combinedDrawable = new CombinedDrawable(new ColorDrawable(getThemedColor(Theme.key_windowBackgroundGray)), drawable);
-                    // combinedDrawable.setFullsize(true);
-                    // view.setBackgroundDrawable(combinedDrawable);
+                    Drawable drawable = Theme.getThemedDrawableByKey(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow);
+                    CombinedDrawable combinedDrawable = new CombinedDrawable(new ColorDrawable(getThemedColor(Theme.key_windowBackgroundGray)), drawable);
+                    combinedDrawable.setFullsize(true);
+                    view.setBackgroundDrawable(combinedDrawable);
                     break;
                 case 3:
                 default:
                     view = new View(mContext);
-                    view.setTag(RecyclerListView.TAG_NOT_SECTION);
                     break;
             }
             return new RecyclerListView.Holder(view);
@@ -1504,9 +1457,9 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 case 0:
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (sortByName) {
-                        headerCell.setText(LocaleController.getString(R.string.RecentFilesAZ));
+                        headerCell.setText(LocaleController.getString("RecentFilesAZ", R.string.RecentFilesAZ));
                     } else {
-                        headerCell.setText(LocaleController.getString(R.string.RecentFiles));
+                        headerCell.setText(LocaleController.getString("RecentFiles", R.string.RecentFiles));
                     }
                     break;
                 case 1:
@@ -1908,9 +1861,9 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                         }
                         isLoading = false;
                         if (error != null) {
-                            emptyView.title.setText(LocaleController.getString(R.string.SearchEmptyViewTitle2));
+                            emptyView.title.setText(LocaleController.getString("SearchEmptyViewTitle2", R.string.SearchEmptyViewTitle2));
                             emptyView.subtitle.setVisibility(View.VISIBLE);
-                            emptyView.subtitle.setText(LocaleController.getString(R.string.SearchEmptyViewFilteredSubtitle2));
+                            emptyView.subtitle.setText(LocaleController.getString("SearchEmptyViewFilteredSubtitle2", R.string.SearchEmptyViewFilteredSubtitle2));
                             emptyView.showProgress(false, true);
                             return;
                         }
@@ -1950,13 +1903,13 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
                         if (messages.isEmpty()) {
                             if (TextUtils.isEmpty(currentDataQuery) && dialogId == 0 && minDate == 0) {
-                                emptyView.title.setText(LocaleController.getString(R.string.SearchEmptyViewTitle));
+                                emptyView.title.setText(LocaleController.getString("SearchEmptyViewTitle", R.string.SearchEmptyViewTitle));
                                 emptyView.subtitle.setVisibility(View.VISIBLE);
-                                emptyView.subtitle.setText(LocaleController.getString(R.string.SearchEmptyViewFilteredSubtitleFiles));
+                                emptyView.subtitle.setText(LocaleController.getString("SearchEmptyViewFilteredSubtitleFiles", R.string.SearchEmptyViewFilteredSubtitleFiles));
                             } else {
-                                emptyView.title.setText(LocaleController.getString(R.string.SearchEmptyViewTitle2));
+                                emptyView.title.setText(LocaleController.getString("SearchEmptyViewTitle2", R.string.SearchEmptyViewTitle2));
                                 emptyView.subtitle.setVisibility(View.VISIBLE);
-                                emptyView.subtitle.setText(LocaleController.getString(R.string.SearchEmptyViewFilteredSubtitle2));
+                                emptyView.subtitle.setText(LocaleController.getString("SearchEmptyViewFilteredSubtitle2", R.string.SearchEmptyViewFilteredSubtitle2));
                             }
                         }
 
@@ -1965,7 +1918,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                             if (finalResultArray != null) {
                                 localTipChats.addAll(finalResultArray);
                             }
-                            if (query.length() >= 3 && (LocaleController.getString(R.string.SavedMessages).toLowerCase().startsWith(query) || "saved messages".startsWith(query))) {
+                            if (query.length() >= 3 && (LocaleController.getString("SavedMessages", R.string.SavedMessages).toLowerCase().startsWith(query) || "saved messages".startsWith(query))) {
                                 boolean found = false;
                                 for (int i = 0; i < localTipChats.size(); i++) {
                                     if (localTipChats.get(i) instanceof TLRPC.User)
@@ -2141,7 +2094,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     MessageObject messageObject = messageObjects.get(0);
                     String str;
                     if (section == 0 && !searchResult.isEmpty()) {
-                        str = LocaleController.getString(R.string.GlobalSearch);
+                        str = LocaleController.getString("GlobalSearch", R.string.GlobalSearch);
                     } else {
                         str = LocaleController.formatSectionDate(messageObject.messageOwner.date);
                     }
@@ -2173,7 +2126,6 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 case 3:
                 default:
                     view = new View(mContext);
-                    view.setTag(RecyclerListView.TAG_NOT_SECTION);
                     break;
             }
             view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2197,7 +2149,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     MessageObject messageObject = messageObjects.get(0);
                     String str;
                     if (section == 0 && !searchResult.isEmpty()) {
-                        str = LocaleController.getString(R.string.GlobalSearch);
+                        str = LocaleController.getString("GlobalSearch", R.string.GlobalSearch);
                     } else {
                         str = LocaleController.formatSectionDate(messageObject.messageOwner.date);
                     }
@@ -2290,7 +2242,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     }
 
     @Override
-    public ArrayList<ThemeDescription> getThemeDescriptions() {
+    ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
         themeDescriptions.add(new ThemeDescription(searchItem.getSearchField(), ThemeDescription.FLAG_CURSORCOLOR, null, null, null, null, Theme.key_dialogTextBlack));
 

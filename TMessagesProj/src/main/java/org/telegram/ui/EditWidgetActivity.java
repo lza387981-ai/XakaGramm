@@ -65,7 +65,6 @@ import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.ChatActionCell;
 import org.telegram.ui.Cells.GroupCreateUserCell;
@@ -82,7 +81,6 @@ import org.telegram.ui.Components.RecyclerListView;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.HashSet;
 
 public class EditWidgetActivity extends BaseFragment {
 
@@ -205,7 +203,7 @@ public class EditWidgetActivity extends BaseFragment {
             addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
             ChatActionCell chatActionCell = new ChatActionCell(context);
-            chatActionCell.setCustomText(LocaleController.getString(R.string.WidgetPreview));
+            chatActionCell.setCustomText(LocaleController.getString("WidgetPreview", R.string.WidgetPreview));
             linearLayout.addView(chatActionCell, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 0, 0, 4));
 
             LinearLayout widgetPreview = new LinearLayout(context);
@@ -266,11 +264,11 @@ public class EditWidgetActivity extends BaseFragment {
                         user = getMessagesController().getUser(dialog.id);
                         if (user != null) {
                             if (UserObject.isUserSelf(user)) {
-                                name = LocaleController.getString(R.string.SavedMessages);
+                                name = LocaleController.getString("SavedMessages", R.string.SavedMessages);
                             } else if (UserObject.isReplyUser(user)) {
-                                name = LocaleController.getString(R.string.RepliesTitle);
+                                name = LocaleController.getString("RepliesTitle", R.string.RepliesTitle);
                             } else if (UserObject.isDeleted(user)) {
-                                name = LocaleController.getString(R.string.HiddenName);
+                                name = LocaleController.getString("HiddenName", R.string.HiddenName);
                             } else {
                                 name = ContactsController.formatName(user.first_name, user.last_name);
                             }
@@ -360,7 +358,7 @@ public class EditWidgetActivity extends BaseFragment {
                             boolean needEmoji = true;
                             if (chat != null && chat.id > 0 && fromChat == null && (!ChatObject.isChannel(chat) || ChatObject.isMegagroup(chat))) {
                                 if (message.isOutOwner()) {
-                                    messageNameString = LocaleController.getString(R.string.FromYou);
+                                    messageNameString = LocaleController.getString("FromYou", R.string.FromYou);
                                 } else if (fromUser != null) {
                                     messageNameString = UserObject.getFirstName(fromUser).replace("\n", "");
                                 } else {
@@ -391,23 +389,11 @@ public class EditWidgetActivity extends BaseFragment {
                                     String innerMessage;
                                     if (message.messageOwner.media instanceof TLRPC.TL_messageMediaPoll) {
                                         TLRPC.TL_messageMediaPoll mediaPoll = (TLRPC.TL_messageMediaPoll) message.messageOwner.media;
-                                        if (Build.VERSION.SDK_INT >= 18) {
-                                            innerMessage = String.format("\uD83D\uDCCA \u2068%s\u2069", mediaPoll.poll.question.text);
-                                        } else {
-                                            innerMessage = String.format("\uD83D\uDCCA %s", mediaPoll.poll.question.text);
-                                        }
+                                        innerMessage = String.format("\uD83D\uDCCA \u2068%s\u2069", mediaPoll.poll.question);
                                     } else if (message.messageOwner.media instanceof TLRPC.TL_messageMediaGame) {
-                                        if (Build.VERSION.SDK_INT >= 18) {
-                                            innerMessage = String.format("\uD83C\uDFAE \u2068%s\u2069", message.messageOwner.media.game.title);
-                                        } else {
-                                            innerMessage = String.format("\uD83C\uDFAE %s", message.messageOwner.media.game.title);
-                                        }
+                                        innerMessage = String.format("\uD83C\uDFAE \u2068%s\u2069", message.messageOwner.media.game.title);
                                     } else if (message.type == MessageObject.TYPE_MUSIC) {
-                                        if (Build.VERSION.SDK_INT >= 18) {
-                                            innerMessage = String.format("\uD83C\uDFA7 \u2068%s - %s\u2069", message.getMusicAuthor(), message.getMusicTitle());
-                                        } else {
-                                            innerMessage = String.format("\uD83C\uDFA7 %s - %s", message.getMusicAuthor(), message.getMusicTitle());
-                                        }
+                                        innerMessage = String.format("\uD83C\uDFA7 \u2068%s - %s\u2069", message.getMusicAuthor(), message.getMusicTitle());
                                     } else {
                                         innerMessage = message.messageText.toString();
                                     }
@@ -436,9 +422,9 @@ public class EditWidgetActivity extends BaseFragment {
                                 messageString = stringBuilder;
                             } else {
                                 if (message.messageOwner.media instanceof TLRPC.TL_messageMediaPhoto && message.messageOwner.media.photo instanceof TLRPC.TL_photoEmpty && message.messageOwner.media.ttl_seconds != 0) {
-                                    messageString = LocaleController.getString(R.string.AttachPhotoExpired);
+                                    messageString = LocaleController.getString("AttachPhotoExpired", R.string.AttachPhotoExpired);
                                 } else if (message.messageOwner.media instanceof TLRPC.TL_messageMediaDocument && message.messageOwner.media.document instanceof TLRPC.TL_documentEmpty && message.messageOwner.media.ttl_seconds != 0) {
-                                    messageString = LocaleController.getString(R.string.AttachVideoExpired);
+                                    messageString = LocaleController.getString("AttachVideoExpired", R.string.AttachVideoExpired);
                                 } else if (message.caption != null) {
                                     String emoji;
                                     if (message.isVideo()) {
@@ -456,7 +442,7 @@ public class EditWidgetActivity extends BaseFragment {
                                 } else {
                                     if (message.messageOwner.media instanceof TLRPC.TL_messageMediaPoll) {
                                         TLRPC.TL_messageMediaPoll mediaPoll = (TLRPC.TL_messageMediaPoll) message.messageOwner.media;
-                                        messageString = "\uD83D\uDCCA " + mediaPoll.poll.question.text;
+                                        messageString = "\uD83D\uDCCA " + mediaPoll.poll.question;
                                     } else if (message.messageOwner.media instanceof TLRPC.TL_messageMediaGame) {
                                         messageString = "\uD83C\uDFAE " + message.messageOwner.media.game.title;
                                     } else if (message.type == MessageObject.TYPE_MUSIC) {
@@ -544,11 +530,11 @@ public class EditWidgetActivity extends BaseFragment {
                         if (DialogObject.isUserDialog(dialog.id)) {
                             user = getMessagesController().getUser(dialog.id);
                             if (UserObject.isUserSelf(user)) {
-                                name = LocaleController.getString(R.string.SavedMessages);
+                                name = LocaleController.getString("SavedMessages", R.string.SavedMessages);
                             } else if (UserObject.isReplyUser(user)) {
-                                name = LocaleController.getString(R.string.RepliesTitle);
+                                name = LocaleController.getString("RepliesTitle", R.string.RepliesTitle);
                             } else if (UserObject.isDeleted(user)) {
-                                name = LocaleController.getString(R.string.HiddenName);
+                                name = LocaleController.getString("HiddenName", R.string.HiddenName);
                             } else {
                                 name = UserObject.getFirstName(user);
                             }
@@ -779,17 +765,17 @@ public class EditWidgetActivity extends BaseFragment {
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(false);
-        if (parentLayout != null && parentLayout.isLayersLayout()) {
+        if (AndroidUtilities.isTablet()) {
             actionBar.setOccupyStatusBar(false);
         }
 
         if (widgetType == TYPE_CHATS) {
-            actionBar.setTitle(LocaleController.getString(R.string.WidgetChats));
+            actionBar.setTitle(LocaleController.getString("WidgetChats", R.string.WidgetChats));
         } else {
-            actionBar.setTitle(LocaleController.getString(R.string.WidgetShortcuts));
+            actionBar.setTitle(LocaleController.getString("WidgetShortcuts", R.string.WidgetShortcuts));
         }
         ActionBarMenu menu = actionBar.createMenu();
-        menu.addItem(done_item, LocaleController.getString(R.string.Done).toUpperCase());
+        menu.addItem(done_item, LocaleController.getString("Done", R.string.Done).toUpperCase());
 
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -815,7 +801,7 @@ public class EditWidgetActivity extends BaseFragment {
                     SharedPreferences.Editor editor = preferences.edit();
                     editor.putInt("account" + currentWidgetId, currentAccount);
                     editor.putInt("type" + currentWidgetId, widgetType);
-                    editor.commit();
+                    editor.apply();
 
                     AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(getParentActivity());
                     if (widgetType == TYPE_CHATS) {
@@ -835,7 +821,7 @@ public class EditWidgetActivity extends BaseFragment {
         listAdapter = new ListAdapter(context);
 
         FrameLayout frameLayout = new FrameLayout(context);
-        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray);
+        frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
         fragmentView = frameLayout;
 
         listView = new RecyclerListView(context);
@@ -874,7 +860,7 @@ public class EditWidgetActivity extends BaseFragment {
                 imageView.getHitRect(rect);
                 if (!rect.contains((int) x, (int) y)) {
                     AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-                    CharSequence[] items = new CharSequence[]{LocaleController.getString(R.string.Delete)};
+                    CharSequence[] items = new CharSequence[]{LocaleController.getString("Delete", R.string.Delete)};
                     builder.setItems(items, (dialogInterface, i) -> {
                         if (i == 0) {
                             selectedDialogs.remove(position - chatsStartRow);
@@ -915,7 +901,6 @@ public class EditWidgetActivity extends BaseFragment {
     private class ListAdapter extends RecyclerListView.SelectionAdapter {
 
         private Context mContext;
-        private Drawable selectChatsDrawable1, selectChatsDrawable2;
 
         public ListAdapter(Context context) {
             mContext = context;
@@ -938,11 +923,11 @@ public class EditWidgetActivity extends BaseFragment {
             switch (viewType) {
                 case 0:
                     view = new TextInfoPrivacyCell(mContext);
-                    ThemeBind.themedBackground(view, mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow);
+                    view.setBackgroundDrawable(Theme.getThemedDrawableByKey(mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                     break;
                 case 1:
                     view = new TextCell(mContext);
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite);
+                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                     break;
                 case 2:
                     view = widgetPreviewCell = new WidgetPreviewCell(mContext);
@@ -961,7 +946,7 @@ public class EditWidgetActivity extends BaseFragment {
                         }
                         return false;
                     });
-                    ThemeBind.colorFilter(sortImageView, Theme.key_chats_pinnedIcon, PorterDuff.Mode.MULTIPLY);
+                    sortImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_chats_pinnedIcon), PorterDuff.Mode.MULTIPLY));
                     view = cell;
                     break;
             }
@@ -976,12 +961,12 @@ public class EditWidgetActivity extends BaseFragment {
                     if (position == infoRow) {
                         SpannableStringBuilder builder = new SpannableStringBuilder();
                         if (widgetType == TYPE_CHATS) {
-                            builder.append(LocaleController.getString(R.string.EditWidgetChatsInfo));
+                            builder.append(LocaleController.getString("EditWidgetChatsInfo", R.string.EditWidgetChatsInfo));
                         } else if (widgetType == TYPE_CONTACTS) {
-                            builder.append(LocaleController.getString(R.string.EditWidgetContactsInfo));
+                            builder.append(LocaleController.getString("EditWidgetContactsInfo", R.string.EditWidgetContactsInfo));
                         }
                         if (SharedConfig.passcodeHash.length() > 0) {
-                            builder.append("\n\n").append(AndroidUtilities.replaceTags(LocaleController.getString(R.string.WidgetPasscode2)));
+                            builder.append("\n\n").append(AndroidUtilities.replaceTags(LocaleController.getString("WidgetPasscode2", R.string.WidgetPasscode2)));
                         }
                         cell.setText(builder);
                     }
@@ -990,16 +975,12 @@ public class EditWidgetActivity extends BaseFragment {
                 case 1: {
                     TextCell cell = (TextCell) holder.itemView;
                     cell.setColors(-1, Theme.key_windowBackgroundWhiteBlueText4);
-                    if (selectChatsDrawable1 == null) {
-                        selectChatsDrawable1 = mContext.getResources().getDrawable(R.drawable.poll_add_circle);
-                        selectChatsDrawable2 = mContext.getResources().getDrawable(R.drawable.poll_add_plus);
-                    }
-                    Drawable drawable1 = selectChatsDrawable1;
-                    Drawable drawable2 = selectChatsDrawable2;
-                    ThemeBind.drawableColorFilter(cell, drawable1, Theme.key_switchTrackChecked, PorterDuff.Mode.MULTIPLY);
-                    ThemeBind.drawableColorFilter(cell, drawable2, Theme.key_checkboxCheck, PorterDuff.Mode.MULTIPLY);
+                    Drawable drawable1 = mContext.getResources().getDrawable(R.drawable.poll_add_circle);
+                    Drawable drawable2 = mContext.getResources().getDrawable(R.drawable.poll_add_plus);
+                    drawable1.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_switchTrackChecked), PorterDuff.Mode.MULTIPLY));
+                    drawable2.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_checkboxCheck), PorterDuff.Mode.MULTIPLY));
                     CombinedDrawable combinedDrawable = new CombinedDrawable(drawable1, drawable2);
-                    cell.setTextAndIcon(LocaleController.getString(R.string.SelectChats), combinedDrawable, chatsStartRow != -1);
+                    cell.setTextAndIcon(LocaleController.getString("SelectChats", R.string.SelectChats), combinedDrawable, chatsStartRow != -1);
                     cell.getImageView().setPadding(0, AndroidUtilities.dp(7), 0, 0);
                     break;
                 }
@@ -1021,7 +1002,7 @@ public class EditWidgetActivity extends BaseFragment {
         public void onViewAttachedToWindow(RecyclerView.ViewHolder holder) {
             int type = holder.getItemViewType();
             if (type == 3 || type == 1) {
-                ThemeBind.backgroundColor(holder.itemView, Theme.key_windowBackgroundWhite);
+                holder.itemView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
             }
         }
 
@@ -1059,12 +1040,12 @@ public class EditWidgetActivity extends BaseFragment {
     }
 
     @Override
-    public boolean onBackPressed(boolean invoked) {
+    public boolean onBackPressed() {
         if (delegate == null) {
-            if (invoked) finishActivity();
+            finishActivity();
             return false;
         } else {
-            return super.onBackPressed(invoked);
+            return super.onBackPressed();
         }
     }
 
@@ -1072,33 +1053,29 @@ public class EditWidgetActivity extends BaseFragment {
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
 
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{TextCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
+        themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundGray));
 
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_actionBarDefaultIcon));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_actionBarDefaultSelector));
         themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUBACKGROUND, null, null, null, null, Theme.key_actionBarDefaultSubmenuBackground));
         themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUITEM, null, null, null, null, Theme.key_actionBarDefaultSubmenuItem));
         themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUITEM | ThemeDescription.FLAG_IMAGECOLOR, null, null, null, null, Theme.key_actionBarDefaultSubmenuItemIcon));
 
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
 
+        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, Theme.dividerPaint, null, null, Theme.key_divider));
 
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_BACKGROUNDFILTER, new Class[]{TextInfoPrivacyCell.class}, null, null, null, Theme.key_windowBackgroundGrayShadow));
+        themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextInfoPrivacyCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteGrayText4));
 
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlueText4));
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextCell.class}, new String[]{"imageView"}, null, null, null, Theme.key_windowBackgroundWhiteBlueText4));
 
 
         return themeDescriptions;
-    }
-
-    /** theme editor: colors this page shows (former ThemeDescription keys) */
-    @Override
-    public void addThemeColorKeys(HashSet<Integer> keys) {
-        super.addThemeColorKeys(keys);
-        keys.add(Theme.key_windowBackgroundWhiteGrayText4);
-        keys.add(Theme.key_windowBackgroundGrayShadow);
-        keys.add(Theme.key_divider);
-        keys.add(Theme.key_listSelector);
-        keys.add(Theme.key_actionBarDefaultSelector);
-        keys.add(Theme.key_actionBarDefaultTitle);
-        keys.add(Theme.key_actionBarDefaultIcon);
-        keys.add(Theme.key_actionBarDefault);
-        keys.add(Theme.key_windowBackgroundWhite);
     }
 }

@@ -1,6 +1,5 @@
 package org.telegram.messenger;
 
-import android.annotation.TargetApi;
 import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
@@ -8,6 +7,8 @@ import android.text.TextUtils;
 
 import java.lang.reflect.Method;
 
+// MIUI. Redefining Android.
+// (not in the very best way I'd say)
 public class XiaomiUtilities {
 
 	// custom permissions
@@ -40,7 +41,6 @@ public class XiaomiUtilities {
 	}
 
 	@SuppressWarnings("JavaReflectionMemberAccess")
-	@TargetApi(19)
 	public static boolean isCustomPermissionGranted(int permission) {
 		try {
 			AppOpsManager mgr = (AppOpsManager) ApplicationLoader.applicationContext.getSystemService(Context.APP_OPS_SERVICE);
@@ -53,19 +53,8 @@ public class XiaomiUtilities {
 		return true;
 	}
 
-	public static int getMIUIMajorVersion() {
-		String prop = AndroidUtilities.getSystemProperty("ro.miui.ui.version.name");
-		if (prop != null) {
-			try {
-				return Integer.parseInt(prop.replace("V", ""));
-			} catch (NumberFormatException ignore) {}
-		}
-		return -1;
-	}
-
 	public static Intent getPermissionManagerIntent() {
 		Intent intent = new Intent("miui.intent.action.APP_PERM_EDITOR");
-		intent.setPackage("com.miui.securitycenter");
 		intent.putExtra("extra_package_uid", android.os.Process.myUid());
 		intent.putExtra("extra_pkgname", ApplicationLoader.applicationContext.getPackageName());
 		return intent;

@@ -50,8 +50,6 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ActionBar.ThemeBind;
-import org.telegram.ui.BlurSettingsBottomSheet;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Components.AnimationProperties;
 import org.telegram.ui.Components.CombinedDrawable;
@@ -79,9 +77,7 @@ public class FloatingDebugView extends FrameLayout implements NotificationCenter
     private boolean inLongPress;
     private Runnable onLongPress = () -> {
         inLongPress = true;
-        try {
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        } catch (Exception ignored) {}
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
     };
 
     private boolean isBigMenuShown;
@@ -206,7 +202,7 @@ public class FloatingDebugView extends FrameLayout implements NotificationCenter
         };
         ImageView actionIcon = new ImageView(context);
         actionIcon.setImageResource(R.drawable.device_phone_android);
-        ThemeBind.colorFilter(actionIcon, Theme.key_chats_actionIcon, PorterDuff.Mode.SRC_IN);
+        actionIcon.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_chats_actionIcon), PorterDuff.Mode.SRC_IN));
         floatingButtonContainer.addView(actionIcon);
         floatingButtonContainer.setVisibility(GONE);
         addView(floatingButtonContainer, LayoutHelper.createFrame(56, 56));
@@ -218,7 +214,7 @@ public class FloatingDebugView extends FrameLayout implements NotificationCenter
         titleView = new TextView(context);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         titleView.setText(LocaleController.getString(R.string.DebugMenu));
-        titleView.setTypeface(AndroidUtilities.bold());
+        titleView.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
         titleView.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(19), AndroidUtilities.dp(24), AndroidUtilities.dp(19));
         bigLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
@@ -316,12 +312,12 @@ public class FloatingDebugView extends FrameLayout implements NotificationCenter
         return super.drawChild(canvas, child, drawingTime);
     }
 
-    public boolean onBackPressed(boolean invoked) {
+    public boolean onBackPressed() {
         if (isBigMenuShown) {
-            if (invoked) showBigMenu(false);
-            return false;
+            showBigMenu(false);
+            return true;
         }
-        return true;
+        return false;
     }
 
     @SuppressLint("ApplySharedPref")
@@ -329,7 +325,7 @@ public class FloatingDebugView extends FrameLayout implements NotificationCenter
         mPrefs.edit()
                 .putFloat("x", fabXSpring.getSpring().getFinalPosition())
                 .putFloat("y", fabYSpring.getSpring().getFinalPosition())
-                .commit();
+                .apply();
     }
 
     private void updateDrawables() {
@@ -342,10 +338,10 @@ public class FloatingDebugView extends FrameLayout implements NotificationCenter
         floatingButtonBackground = drawable;
 
         drawable = getResources().getDrawable(R.drawable.popup_fixed_alert3);
-        ThemeBind.drawableColorFilter(this, drawable, Theme.key_dialogBackground, PorterDuff.Mode.MULTIPLY);
+        drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogBackground), PorterDuff.Mode.MULTIPLY));
         bigLayout.setBackground(drawable);
 
-        ThemeBind.textColor(titleView, Theme.key_dialogTextBlack);
+        titleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
 
         invalidate();
     }
@@ -382,7 +378,7 @@ public class FloatingDebugView extends FrameLayout implements NotificationCenter
                         .setStiffness(650f)
                         .setDampingRatio(SpringForce.DAMPING_RATIO_LOW_BOUNCY));
 
-        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.didSetNewTheme);
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
     }
 
     @Override
@@ -487,18 +483,6 @@ public class FloatingDebugView extends FrameLayout implements NotificationCenter
 
     private List<FloatingDebugController.DebugItem> getBuiltInDebugItems() {
         List<FloatingDebugController.DebugItem> items = new ArrayList<>();
-
-        items.add(new FloatingDebugController.DebugItem("Theme"));
-        items.add(new FloatingDebugController.DebugItem("Draw action bar shadow", () -> {
-            SharedConfig.drawActionBarShadow = !SharedConfig.drawActionBarShadow;
-            SharedConfig.saveDebugConfig();
-            AndroidUtilities.forEachViews(LaunchActivity.instance.drawerLayoutContainer.getRootView(), View::invalidate);
-        }));
-        items.add(new FloatingDebugController.DebugItem("Show blur settings", () -> {
-            BlurSettingsBottomSheet.show(LaunchActivity.getLastFragment());
-            showBigMenu(false);
-        }));
-
         items.add(new FloatingDebugController.DebugItem(LocaleController.getString(R.string.DebugGeneral)));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             items.add(new FloatingDebugController.DebugItem(LocaleController.getString(SharedConfig.debugWebView ? R.string.DebugMenuDisableWebViewDebug : R.string.DebugMenuEnableWebViewDebug), ()->{
