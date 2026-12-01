@@ -17649,10 +17649,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 ArrayList<Integer> archivedIds = new ArrayList<>();
                                 archivedIds.add(obj.getId());
                                 XakaGrammMessageArchive.markDeleted(currentAccount, dialogId, archivedIds);
-                                if (obj.messageOwner.message == null || !obj.messageOwner.message.contains("Собеседник удалил сообщение")) {
-                                    obj.messageOwner.message = (obj.messageOwner.message == null ? "" : obj.messageOwner.message) + "\n\n🗑 Собеседник удалил сообщение";
-                                    obj.applyNewText();
-                                }
+                                obj.xakaDeleted = true;
                                 obj.deleted = false;
                             } else {
                                 obj.deleted = true;
@@ -21252,10 +21249,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                                 ArrayList<Integer> archivedIds = new ArrayList<>();
                                                 archivedIds.add(obj.getId());
                                                 XakaGrammMessageArchive.markDeleted(currentAccount, dialogId, archivedIds);
-                                                if (obj.messageOwner.message == null || !obj.messageOwner.message.contains("Собеседник удалил сообщение")) {
-                                                    obj.messageOwner.message = (obj.messageOwner.message == null ? "" : obj.messageOwner.message) + "\n\n🗑 Собеседник удалил сообщение";
-                                                    obj.applyNewText();
-                                                }
+                                                obj.xakaDeleted = true;
                                                 obj.deleted = false;
                                             } else {
                                                 obj.deleted = true;

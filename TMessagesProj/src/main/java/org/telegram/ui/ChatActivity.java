@@ -27214,11 +27214,7 @@ public class ChatActivity extends BaseFragment implements
                     ArrayList<Integer> archivedIds = new ArrayList<>();
                     archivedIds.add(mid);
                     XakaGrammMessageArchive.markDeleted(currentAccount, dialog_id, archivedIds);
-                    final String deletedLabel = "\n\n🗑 Собеседник удалил сообщение";
-                    if (obj.messageOwner.message == null || !obj.messageOwner.message.contains("Собеседник удалил сообщение")) {
-                        obj.messageOwner.message = (obj.messageOwner.message == null ? "" : obj.messageOwner.message) + deletedLabel;
-                        obj.applyNewText();
-                    }
+                    obj.xakaDeleted = true;
                     obj.deleted = false;
                     updated = true;
                     continue;

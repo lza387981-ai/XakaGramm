@@ -130,6 +130,24 @@ public final class XakaGrammMessageArchive {
         }
     }
 
+    public static synchronized boolean isDeleted(int account, long dialogId, int messageId) {
+        if (ApplicationLoader.applicationContext == null) {
+            return false;
+        }
+        try {
+            JSONArray stored = new JSONArray(preferences(account).getString(ITEMS, "[]"));
+            for (int i = 0; i < stored.length(); i++) {
+                JSONObject item = stored.optJSONObject(i);
+                if (item != null && item.optLong("dialog_id") == dialogId
+                        && item.optInt("message_id") == messageId && item.optBoolean("deleted")) {
+                    return true;
+                }
+            }
+        } catch (JSONException ignore) {
+        }
+        return false;
+    }
+
     public static synchronized void markDeleted(int account, long dialogId, ArrayList<Integer> messageIds) {
         if (messageIds == null || messageIds.isEmpty() || ApplicationLoader.applicationContext == null) {
             return;
