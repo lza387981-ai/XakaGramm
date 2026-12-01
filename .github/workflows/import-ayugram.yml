@@ -1,8 +1,6 @@
 name: Import AyuGram source as XakaGramm
 
 on:
-  push:
-    branches: [ayugram-remake]
   workflow_dispatch:
 
 permissions:
@@ -25,8 +23,14 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 --branch rewrite https://github.com/AyuGram/AyuGram4A.git /tmp/ayugram
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -a /tmp/ayugram/. .
+
+          # Preserve this workflow, then copy upstream source without its Git metadata.
+          mkdir -p /tmp/xaka-workflows
+          cp -a .github/workflows/. /tmp/xaka-workflows/
+          rsync -a --delete --exclude='.git' --exclude='.github/workflows/' /tmp/ayugram/ ./
+          mkdir -p .github/workflows
+          cp -a /tmp/xaka-workflows/. .github/workflows/
+
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -52,9 +56,9 @@ jobs:
           `./gradlew assembleAfatRelease`
           """)
           PY
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -m "Import AyuGram4A source as XakaGramm base"
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/lza387981-ai/XakaGramm.git"
           git push origin HEAD:ayugram-remake
