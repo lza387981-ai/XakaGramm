@@ -428,9 +428,6 @@ public class ConnectionsManager extends BaseController {
         if (XakaGhostMode.hideTypingStatus() && (object instanceof TLRPC.TL_messages_setTyping || object instanceof TLRPC.TL_messages_setEncryptedTyping)) {
             return;
         }
-        if (XakaGhostMode.hideOnlineStatus() && object instanceof TLRPC.TL_account_updateStatus) {
-            ((TLRPC.TL_account_updateStatus) object).offline = true;
-        }
         if (XakaGhostMode.blockReadReceipts() && (object instanceof TLRPC.TL_messages_readHistory || object instanceof TLRPC.TL_messages_readEncryptedHistory || object instanceof TLRPC.TL_messages_readDiscussion || object instanceof TLRPC.TL_messages_readMessageContents || object instanceof TLRPC.TL_channels_readHistory || object instanceof TLRPC.TL_channels_readMessageContents)) {
             TLRPC.TL_messages_affectedMessages fake = new TLRPC.TL_messages_affectedMessages();
             fake.pts = -1;
