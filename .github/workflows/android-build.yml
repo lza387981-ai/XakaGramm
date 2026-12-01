@@ -20,6 +20,16 @@ jobs:
         with:
           submodules: false
 
+      - name: Restore missing vendored native dependencies
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/AyuGram/AyuGram4A.git /tmp/ayugram-upstream
+          git -C /tmp/ayugram-upstream checkout 7013145676d36d82ee13c02a89f72097b7490dcd -- TMessagesProj/jni/third_party/libyuv TMessagesProj/jni/third_party/openh264
+          mkdir -p TMessagesProj/jni/third_party/libyuv TMessagesProj/jni/third_party/openh264
+          cp -a /tmp/ayugram-upstream/TMessagesProj/jni/third_party/libyuv/. TMessagesProj/jni/third_party/libyuv/
+          cp -a /tmp/ayugram-upstream/TMessagesProj/jni/third_party/openh264/. TMessagesProj/jni/third_party/openh264/
+          test -f TMessagesProj/jni/third_party/libyuv/source/compare_common.cc
+          test -f TMessagesProj/jni/third_party/openh264/src/codec/encoder/core/src/au_set.cpp
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
