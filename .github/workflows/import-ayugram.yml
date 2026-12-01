@@ -1,0 +1,59 @@
+name: Import AyuGram source as XakaGramm
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout XakaGramm remake branch
+        uses: actions/checkout@v4
+        with:
+          ref: ayugram-remake
+          fetch-depth: 0
+
+      - name: Import AyuGram source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch rewrite https://github.com/AyuGram/AyuGram4A.git /tmp/ayugram
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/ayugram/. .
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("gradle.properties")
+          s = p.read_text()
+          s = re.sub(r"(?m)^APP_PACKAGE=.*$", "APP_PACKAGE=org.xakagram.messenger", s)
+          p.write_text(s)
+          readme = Path("README.md")
+          readme.write_text("""# XakaGramm
+
+          An independent Android Telegram client fork based on [AyuGram4A](https://github.com/AyuGram/AyuGram4A).
+
+          XakaGramm is an unofficial project and is not affiliated with Telegram or AyuGram.
+          Original AyuGram and upstream project credits and license notices are retained.
+          This fork is modified; see the upstream history and GPL-2.0 license for source and redistribution terms.
+
+          ## Current base
+          - Upstream: https://github.com/AyuGram/AyuGram4A
+          - Imported branch: rewrite
+          - Application ID: org.xakagram.messenger
+
+          ## Build
+          Follow the upstream build guide, provide your own Telegram API credentials and required local configuration, then run:
+          `./gradlew assembleAfatRelease`
+
+          ## XakaGramm customization
+          Branding, launcher icon, and additional XakaGramm features are being applied on this branch.
+          """)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import AyuGram4A source as XakaGramm base"
+          git push origin HEAD:ayugram-remake
