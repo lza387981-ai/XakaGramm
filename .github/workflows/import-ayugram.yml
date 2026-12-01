@@ -1,6 +1,8 @@
 name: Import AyuGram source as XakaGramm
 
 on:
+  push:
+    branches: [ayugram-remake]
   workflow_dispatch:
 
 permissions:
