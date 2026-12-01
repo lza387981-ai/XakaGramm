@@ -63,7 +63,7 @@ jobs:
       - name: Build APK
         run: |
           chmod +x ./gradlew
-          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --build-cache --parallel --max-workers=2 --stacktrace
+          ./gradlew :TMessagesProj:assembleAfatRelease --no-daemon --build-cache --parallel --max-workers=2 --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
