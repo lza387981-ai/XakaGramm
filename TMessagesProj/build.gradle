@@ -239,5 +239,5 @@ configurations.implementation {
     exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
 }
 
-apply plugin: 'com.google.gms.google-services'
-apply plugin: 'com.google.firebase.crashlytics'
+// Firebase/Google Services are not configured for the XakaGramm application ID.
+// Telegram connectivity does not depend on these optional integrations.
