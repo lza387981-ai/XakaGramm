@@ -48,6 +48,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.XakaGhostMode;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
@@ -95,6 +96,9 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     public ArrayList<TL_account.Passkey> currentPasskeys;
 
     private int privacySectionRow;
+    private int ghostReadRow;
+    private int ghostTypingRow;
+    private int ghostOnlineRow;
     @Keep
     private int blockedRow;
     @Keep
@@ -420,6 +424,15 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 }
                 builder.setNegativeButton(getString(R.string.Cancel), null);
                 showDialog(builder.create());
+            } else if (position == ghostReadRow) {
+                XakaGhostMode.setBlockReadReceipts(!XakaGhostMode.blockReadReceipts());
+                listAdapter.notifyItemChanged(position);
+            } else if (position == ghostTypingRow) {
+                XakaGhostMode.setHideTypingStatus(!XakaGhostMode.hideTypingStatus());
+                listAdapter.notifyItemChanged(position);
+            } else if (position == ghostOnlineRow) {
+                XakaGhostMode.setHideOnlineStatus(!XakaGhostMode.hideOnlineStatus());
+                listAdapter.notifyItemChanged(position);
             } else if (position == lastSeenRow) {
                 presentFragment(new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN));
             } else if (position == phoneNumberRow) {
@@ -749,6 +762,9 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         sessionsDetailRow = rowCount++;
 
         privacySectionRow = rowCount++;
+        ghostReadRow = rowCount++;
+        ghostTypingRow = rowCount++;
+        ghostOnlineRow = rowCount++;
         phoneNumberRow = rowCount++;
         lastSeenRow = rowCount++;
         profilePhotoRow = rowCount++;
@@ -1300,6 +1316,12 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCheckCell.setTextAndCheck(getString("SuggestContacts", R.string.SuggestContacts), newSuggest, false);
                     } else if (position == newChatsRow) {
                         textCheckCell.setTextAndCheck(getString("ArchiveAndMute", R.string.ArchiveAndMute), archiveChats, false);
+                    } else if (position == ghostReadRow) {
+                        textCheckCell.setTextAndCheck("Ghost Mode: не читать сообщения", XakaGhostMode.blockReadReceipts(), false);
+                    } else if (position == ghostTypingRow) {
+                        textCheckCell.setTextAndCheck("Ghost Mode: скрыть набор текста", XakaGhostMode.hideTypingStatus(), false);
+                    } else if (position == ghostOnlineRow) {
+                        textCheckCell.setTextAndCheck("Ghost Mode: скрыть онлайн", XakaGhostMode.hideOnlineStatus(), false);
                     }
                     break;
                 case 5:
@@ -1413,7 +1435,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 return 1;
             } else if (position == securitySectionRow || position == advancedSectionRow || position == privacySectionRow || position == secretSectionRow || position == botsSectionRow || position == contactsSectionRow || position == newChatsHeaderRow) {
                 return 2;
-            } else if (position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow) {
+            } else if (position == secretWebpageRow || position == contactsSyncRow || position == contactsSuggestRow || position == newChatsRow || position == ghostReadRow || position == ghostTypingRow || position == ghostOnlineRow) {
                 return 3;
             } else if (position == botsAndWebsitesShadowRow) {
                 return 4;
