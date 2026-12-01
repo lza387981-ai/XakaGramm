@@ -193,6 +193,7 @@ import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.Timer;
 import org.telegram.messenger.TranslateController;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.XakaGrammMessageArchive;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
@@ -23141,7 +23142,7 @@ public class ChatActivity extends BaseFragment implements
                 scheduleNowDialog.dismiss();
                 scheduleNowDialog = null;
             }
-            processDeletedMessages(markAsDeletedMessages, channelId, sent, !movedToScheduled);
+            processDeletedMessages(markAsDeletedMessages, channelId, sent, !movedToScheduled, args.length == 3 && !scheduled);
             if (movedToScheduled && chatMode != ChatActivity.MODE_SCHEDULED) {
                 getMessagesController().forceNoReload(dialog_id, ChatActivity.MODE_SCHEDULED);
                 openScheduledMessages(scheduledMessageId, true);
@@ -27129,6 +27130,10 @@ public class ChatActivity extends BaseFragment implements
         processDeletedMessages(markAsDeletedMessages, channelId, sent, true);
     }
     private void processDeletedMessages(ArrayList<Integer> markAsDeletedMessages, long channelId, boolean sent, boolean thanos) {
+        processDeletedMessages(markAsDeletedMessages, channelId, sent, thanos, false);
+    }
+
+    private void processDeletedMessages(ArrayList<Integer> markAsDeletedMessages, long channelId, boolean sent, boolean thanos, boolean xakaRemoteDelete) {
         ArrayList<Integer> removedIndexes = new ArrayList<>();
         ArrayList<Integer> thanosMessagesIndexes = new ArrayList<>();
         final int currentTime = getConnectionsManager().getCurrentTime();
@@ -27202,6 +27207,22 @@ public class ChatActivity extends BaseFragment implements
                 updateReplyMessageOwners(mid, null);
             }
             if (obj != null) {
+                if (xakaRemoteDelete && dialog_id > 0 && !obj.isOutOwner() && obj.messageOwner != null && !obj.scheduled) {
+                    ArrayList<TLRPC.Message> archivedMessages = new ArrayList<>();
+                    archivedMessages.add(obj.messageOwner);
+                    XakaGrammMessageArchive.capture(currentAccount, archivedMessages);
+                    ArrayList<Integer> archivedIds = new ArrayList<>();
+                    archivedIds.add(mid);
+                    XakaGrammMessageArchive.markDeleted(currentAccount, dialog_id, archivedIds);
+                    final String deletedLabel = "\n\n🗑 Собеседник удалил сообщение";
+                    if (obj.messageOwner.message == null || !obj.messageOwner.message.contains("Собеседник удалил сообщение")) {
+                        obj.messageOwner.message = (obj.messageOwner.message == null ? "" : obj.messageOwner.message) + deletedLabel;
+                        obj.applyNewText();
+                    }
+                    obj.deleted = false;
+                    updated = true;
+                    continue;
+                }
                 if (obj.messageOwner.reply_to != null && !(obj.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage)) {
                     int replyId = obj.getReplyAnyMsgId();
                     if (threadMessageObject != null && threadMessageObject.getId() == replyId) {

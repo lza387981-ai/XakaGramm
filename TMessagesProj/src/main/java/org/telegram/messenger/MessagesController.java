@@ -17642,7 +17642,21 @@ public class MessagesController extends BaseController implements NotificationCe
                         Integer id = ids.get(b);
                         MessageObject obj = dialogMessagesByIds.get(id);
                         if (obj != null) {
-                            obj.deleted = true;
+                            if (dialogId > 0 && !obj.isOutOwner() && obj.messageOwner != null) {
+                                ArrayList<TLRPC.Message> archivedMessages = new ArrayList<>();
+                                archivedMessages.add(obj.messageOwner);
+                                XakaGrammMessageArchive.capture(currentAccount, archivedMessages);
+                                ArrayList<Integer> archivedIds = new ArrayList<>();
+                                archivedIds.add(obj.getId());
+                                XakaGrammMessageArchive.markDeleted(currentAccount, dialogId, archivedIds);
+                                if (obj.messageOwner.message == null || !obj.messageOwner.message.contains("Собеседник удалил сообщение")) {
+                                    obj.messageOwner.message = (obj.messageOwner.message == null ? "" : obj.messageOwner.message) + "\n\n🗑 Собеседник удалил сообщение";
+                                    obj.applyNewText();
+                                }
+                                obj.deleted = false;
+                            } else {
+                                obj.deleted = true;
+                            }
                         }
                     }
                 } else {
@@ -21231,7 +21245,21 @@ public class MessagesController extends BaseController implements NotificationCe
                                 if (obj != null) {
                                     for (int b = 0, size2 = arrayList.size(); b < size2; b++) {
                                         if (obj.getId() == arrayList.get(b)) {
-                                            obj.deleted = true;
+                                            if (dialogId > 0 && !obj.isOutOwner() && obj.messageOwner != null) {
+                                                ArrayList<TLRPC.Message> archivedMessages = new ArrayList<>();
+                                                archivedMessages.add(obj.messageOwner);
+                                                XakaGrammMessageArchive.capture(currentAccount, archivedMessages);
+                                                ArrayList<Integer> archivedIds = new ArrayList<>();
+                                                archivedIds.add(obj.getId());
+                                                XakaGrammMessageArchive.markDeleted(currentAccount, dialogId, archivedIds);
+                                                if (obj.messageOwner.message == null || !obj.messageOwner.message.contains("Собеседник удалил сообщение")) {
+                                                    obj.messageOwner.message = (obj.messageOwner.message == null ? "" : obj.messageOwner.message) + "\n\n🗑 Собеседник удалил сообщение";
+                                                    obj.applyNewText();
+                                                }
+                                                obj.deleted = false;
+                                            } else {
+                                                obj.deleted = true;
+                                            }
                                             break;
                                         }
                                     }
