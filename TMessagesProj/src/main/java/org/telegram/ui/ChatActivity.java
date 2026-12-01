@@ -23772,11 +23772,7 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                             icons.add(R.drawable.msg_pin);
                         }
                         if (selectedObject != null && selectedObject.contentType == 0) {
-                            if (false) {
-                                items.add(LocaleController.getString(R.string.Decrypt));
-                                options.add(OPTION_DECRYPT);
-                                icons.add(R.drawable.msg_permissions);
-                            } else if (messageTextToTranslate != null && messageTextToTranslate.length() > 0 && !selectedObject.isAnimatedEmoji() && !selectedObject.isDice()) {
+                            if (messageTextToTranslate != null && messageTextToTranslate.length() > 0 && !selectedObject.isAnimatedEmoji() && !selectedObject.isDice()) {
                                 items.add(LocaleController.getString("TranslateMessage", R.string.TranslateMessage));
                                 options.add(OPTION_TRANSLATE);
                                 icons.add(R.drawable.msg_translate);
@@ -24097,11 +24093,7 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                             icons.add(R.drawable.msg_stats);
                         }
                         if (selectedObject != null && selectedObject.contentType == 0) {
-                            if (BoostController.isUserBooster() && (EncryptionHelper.isEncrypted(selectedObject.messageOwner.message) || selectedObject.isDecrypted)) {
-                                items.add(LocaleController.getString(R.string.Decrypt));
-                                options.add(OPTION_DECRYPT);
-                                icons.add(R.drawable.msg_permissions);
-                            } else if (messageTextToTranslate != null && messageTextToTranslate.length() > 0 && !selectedObject.isAnimatedEmoji() && !selectedObject.isDice()) {
+                            if (messageTextToTranslate != null && messageTextToTranslate.length() > 0 && !selectedObject.isAnimatedEmoji() && !selectedObject.isDice()) {
                                 items.add(LocaleController.getString("TranslateMessage", R.string.TranslateMessage));
                                 options.add(OPTION_TRANSLATE);
                                 icons.add(R.drawable.msg_translate);
