@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - xakagramm-dev
+      - ayugram-remake
 
 permissions:
   contents: read
