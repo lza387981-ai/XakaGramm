@@ -12,5 +12,7 @@ This fork is modified; see the upstream history and GPL-2.0 license for source a
 - Application ID: org.xakagram.messenger
 
 ## Build
+
+The `XakaGramm Android build` GitHub Actions workflow builds the AFAT release APK for this branch.
 Follow the upstream build guide, provide required Telegram API credentials and local configuration, then run:
 `./gradlew assembleAfatRelease`
