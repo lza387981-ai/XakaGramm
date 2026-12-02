@@ -8,6 +8,7 @@ package com.radolyn.ayugram.utils;
 import org.telegram.tgnet.TLRPC;
 
 /** File location backed by a local filesystem path for AyuGram cached media. */
+// Used by ImageLocation when displaying cached high-quality thumbnails.
 public class AyuFileLocation extends TLRPC.FileLocation {
     public String path;
 
