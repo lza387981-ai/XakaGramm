@@ -170,7 +170,9 @@ android {
         release {
             debuggable false
             jniDebuggable false
-            signingConfig signingConfigs.release
+            // Temporary test signing: the private release keystore password is unavailable.
+            // Replace with a maintainer-owned persistent keystore before distributing updates.
+            signingConfig signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true
