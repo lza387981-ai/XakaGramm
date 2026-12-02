@@ -1,16 +1,13 @@
 /*
  * This is the source code of AyuGram for Android.
- *
- * We do not and cannot prevent the use of our code,
- * but be respectful and credit the original author.
- *
  * Copyright @Radolyn, 2023
+ * Licensed under the GNU General Public License version 2 or later.
  */
-
 package com.radolyn.ayugram.utils;
 
 import org.telegram.tgnet.TLRPC;
 
+/** File location backed by a local filesystem path for AyuGram cached media. */
 public class AyuFileLocation extends TLRPC.FileLocation {
     public String path;
 
